@@ -98,12 +98,12 @@ const CARDS = [
   "id": "Ankommen-10",
   "stage": "Ankommen",
   "nr": 10,
-  "title": "Schütteln und weird bewegen",
+  "title": "Schütteln und schräg bewegen",
   "intro": "Lachen und Spaß haben sind ausdrücklich erwünscht.",
   "steps": [
    "Sucht euch ein Lied aus, das Lust auf Bewegung macht, und dreht die Musik auf.",
    "Schüttelt euch zur Musik: Hände, Arme, Schultern, Becken, Beine, der ganze Körper.",
-   "Bewegt euch dann so weird wie möglich durch den Raum, ruhig auch außerhalb eurer Komfortzone.",
+   "Bewegt euch dann so schräg wie möglich durch den Raum, ausdrücklich außerhalb eurer Komfortzone.",
    "Wenn die Musik endet, bleibt stehen und spürt nach."
   ],
   "q": "Wie fühlt sich dein Körper jetzt an?",
