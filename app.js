@@ -12,18 +12,43 @@ const MIDDLE = ['Spüren', 'Begegnen', 'Zuhören', 'Teilen'];
 const KEY = 'begegnung-demo-v1';
 const byId = Object.fromEntries(CARDS.map(c => [c.id, c]));
 
+const WEATHER = [
+  ['sonnig', '☀️'], ['heiter', '🌤️'], ['bewölkt', '☁️'], ['neblig', '🌫️'], ['windig', '🌬️'], ['stürmisch', '⛈️'],
+];
+const wVal = w => { const i = WEATHER.findIndex(x => x[0] === w); return i < 0 ? null : 6 - i; };
+const wIcon = w => (WEATHER.find(x => x[0] === w) || ['', ''])[1];
+const CONN = ['weit weg', 'etwas fern', 'mittendrin', 'nah', 'ganz nah'];
+const PLANS = { 1: ['X'], 2: ['A', 'M'], 3: ['A', 'M', 'W'] };
+const LABELS = { A: 'Zum Beginn', M: 'Die Begegnung', W: 'Zum Abschluss', X: 'Eure Karte' };
+const PCOL = ['#3F6E8C', '#B5553A', '#6B8F5E', '#8A6FA8', '#C9963A', '#7A746C'];
+
 /* ---------- Speicher (localStorage) ---------- */
+function blank() { return { people: [], lastPair: [], used: {}, notes: [], sessions: [], flow: null, filter: null }; }
+function migrate(s) {
+  const st = Object.assign(blank(), s);
+  // alte Check-ins (Person 1/2) übernehmen
+  const old = (s.sessions || []).filter(x => !x.people);
+  if (old.length) {
+    const ensure = (id, name) => { if (!st.people.find(p => p.id === id)) st.people.push({ id, name }); };
+    ensure('p1', 'Person 1'); ensure('p2', 'Person 2');
+    st.sessions = (s.sessions || []).map(x => {
+      if (x.people) return x;
+      const conv = o => Object.fromEntries(Object.entries(o || {}).map(([k, w]) => ['p' + k, { w }]));
+      return { ts: x.ts, people: ['p1', 'p2'], cards: x.cards || [], before: conv(x.before), after: conv(x.after), done: true };
+    });
+  }
+  delete st.draw;
+  return st;
+}
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && typeof s === 'object') return { used: s.used || {}, notes: s.notes || [], sessions: s.sessions || [], draw: (s.draw && s.draw.plan) ? s.draw : null };
+    if (s && typeof s === 'object') return migrate(s);
   } catch (e) {}
-  return { used: {}, notes: [], sessions: [], draw: null };
+  return blank();
 }
 let state = load();
-function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
-}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
 
 /* ---------- Hilfen ---------- */
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -31,63 +56,141 @@ function soft(col, f) {
   const c = [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16));
   return '#' + c.map(v => Math.round(v * f + 255 * (1 - f)).toString(16).padStart(2, '0')).join('');
 }
-function vars(stage) {
-  const c = STAGES[stage];
-  return `--c:${c};--t:${soft(c, .12)};--t2:${soft(c, .3)}`;
-}
+const vars = stage => { const c = STAGES[stage]; return `--c:${c};--t:${soft(c, .12)};--t2:${soft(c, .3)}`; };
 function dots(n) {
   let s = '<svg class="dots" viewBox="0 0 20 6" width="30" height="9" aria-label="Tiefe ' + n + ' von 3">';
   for (let i = 0; i < 3; i++) s += `<circle cx="${3 + i * 7}" cy="3" r="2.4" fill="${i < n ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width=".9"/>`;
   return s + '</svg>';
 }
-function fmtDate(ts) {
-  return new Date(ts).toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' });
+const fmtDate = ts => new Date(ts).toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' });
+const fmtDateTime = ts => new Date(ts).toLocaleString('de-DE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const fmtShort = ts => new Date(ts).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' });
+const person = id => state.people.find(p => p.id === id);
+const pname = id => (person(id) || { name: '?' }).name;
+const pcol = id => PCOL[Math.max(0, state.people.findIndex(p => p.id === id)) % PCOL.length];
+const cardRef = c => c ? `${c.stage} ${c.nr} · ${c.title}` : 'Karte';
+function connIcon(v) { // zwei Kreise, die sich mit jeder Stufe näher kommen
+  const d = [6, 3.5, 1, -1.5, -4][v - 1];
+  return `<svg viewBox="0 0 40 20" width="40" height="20"><circle cx="${14 - d}" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="${26 + d}" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
 }
-function fmtDateTime(ts) {
-  return new Date(ts).toLocaleString('de-DE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-}
+
 function pick(list) {
   const fresh = list.filter(c => !state.used[c.id]);
   const pool = fresh.length ? fresh : list;
   return pool[Math.floor(Math.random() * pool.length)];
 }
-// Ablauf je nach Anzahl: A = Ankommen, M = Spüren/Begegnen/Zuhören/Teilen, W = Wachsen, X = alle
-const PLANS = { 1: ['X'], 2: ['A', 'M'], 3: ['A', 'M', 'W'] };
-const LABELS = { A: 'Zum Beginn', M: 'Die Begegnung', W: 'Zum Abschluss', X: 'Eure Karte' };
 function poolFor(kind) {
   if (kind === 'A') return CARDS.filter(c => c.stage === 'Ankommen');
   if (kind === 'W') return CARDS.filter(c => c.stage === 'Wachsen');
   if (kind === 'M') return CARDS.filter(c => MIDDLE.includes(c.stage));
   return CARDS;
 }
-function drawSlot(kind, exclude) {
-  return pick(poolFor(kind).filter(c => c.id !== exclude)).id;
+const drawSlot = (kind, exclude) => pick(poolFor(kind).filter(c => c.id !== exclude)).id;
+
+/* ---------- Begegnung (geführter Ablauf) ---------- */
+const flow = () => state.flow;
+const cur = () => flow() && state.sessions.find(x => x.ts === flow().ts);
+function startFlow() {
+  state.flow = { step: 'who', pick: state.lastPair.filter(id => person(id)).slice(0, 2) };
+  save(); go('start');
 }
-function newDraw(n) {
-  const plan = PLANS[n] || PLANS[3];
-  state.draw = { plan, ids: plan.map(k => drawSlot(k)), ts: Date.now(), before: {}, after: {} };
-  save();
+function setStep(step, extra) { Object.assign(state.flow, { step }, extra || {}); save(); render(); }
+function beginSession() {
+  const ids = state.flow.pick;
+  state.lastPair = [...ids];
+  const ts = Date.now();
+  state.sessions.push({ ts, people: [...ids], cards: [], plan: [], before: {}, after: {}, done: false });
+  setStep('in', { ts, p: 0 });
+}
+function choosePlan(n) {
+  const s = cur(); const plan = PLANS[n];
+  s.plan = plan; s.cards = plan.map(k => drawSlot(k));
+  setStep('card', { i: 0 });
+}
+function finishCard() {
+  const s = cur(); const f = flow();
+  state.used[s.cards[f.i]] = state.used[s.cards[f.i]] || Date.now();
+  if (f.i < s.cards.length - 1) setStep('card', { i: f.i + 1 });
+  else setStep('out', { p: 0 });
+}
+function moodAnswered(phase) {
+  const s = cur(); const f = flow(); const pid = s.people[f.p]; const a = s[phase][pid] || {};
+  if (!(a.w && (a.c || s.people.length < 2))) return;
+  setTimeout(() => {
+    if (!flow() || flow().step !== (phase === 'before' ? 'in' : 'out') || flow().p !== f.p) return;
+    nextMood(phase);
+  }, 380);
+}
+function nextMood(phase) {
+  const f = flow();
+  if (f.p === 0 && cur().people.length > 1) setStep(f.step, { p: 1 });
+  else if (phase === 'before') setStep('time');
+  else { cur().done = true; setStep('end'); }
 }
 
-const WEATHER = [
-  ['sonnig', '☀️'], ['heiter', '🌤️'], ['bewölkt', '☁️'], ['neblig', '🌫️'], ['windig', '🌬️'], ['stürmisch', '⛈️'],
-];
-const wIcon = w => (WEATHER.find(x => x[0] === w) || ['', ''])[1];
-function weatherBox(phase, title, sub) {
-  const d = state.draw;
-  const rows = [1, 2].map(person => `<div class="wrow"><span class="who">${person}</span>${WEATHER.map(([w, ic]) =>
-    `<button class="wchip${d[phase][person] === w ? ' on' : ''}" data-w="${phase}|${person}|${w}" aria-label="${w}"><span>${ic}</span><small>${w}</small></button>`).join('')}</div>`).join('');
-  return `<section class="weather"><div class="wtitle"><b>${title}</b><span>${sub}</span></div>${rows}</section>`;
+/* ---------- Klangschale (synthetisch, WebAudio) ---------- */
+let actx = null;
+function audio() {
+  if (!actx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; actx = new AC(); }
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
 }
-function syncSession() {
-  const d = state.draw;
-  if (!d || !d.ts) return;
-  const has = Object.keys(d.before).length || Object.keys(d.after).length;
-  const i = state.sessions.findIndex(x => x.ts === d.ts);
-  const rec = { ts: d.ts, cards: [...d.ids], before: { ...d.before }, after: { ...d.after } };
-  if (!has) { if (i >= 0) state.sessions.splice(i, 1); return; }
-  if (i >= 0) state.sessions[i] = rec; else state.sessions.push(rec);
+function strike(at) {
+  const ac = audio(); if (!ac) return;
+  const t0 = ac.currentTime + (at || 0);
+  const out = ac.createGain(); out.gain.value = 0.32; out.connect(ac.destination);
+  [[1, 1, 7], [2.71, .45, 5], [5.15, .22, 3.5], [8.4, .1, 2.2]].forEach(([r, amp, dec]) => {
+    [1, 1.004].forEach(det => {  // zwei leicht verstimmte Töne erzeugen das typische Schweben
+      const o = ac.createOscillator(); const g = ac.createGain();
+      o.type = 'sine'; o.frequency.value = 330 * r * det;
+      g.gain.setValueAtTime(0, t0);
+      g.gain.linearRampToValueAtTime(amp / 2, t0 + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dec);
+      o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + dec + .1);
+    });
+  });
 }
+const bell = n => { for (let i = 0; i < (n || 1); i++) strike(i * 2.6); };
+
+/* ---------- Bildschirm anlassen (Wake Lock) ---------- */
+let wakeLock = null;
+async function keepAwake() {
+  try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
+['click', 'touchend'].forEach(ev => document.addEventListener(ev, keepAwake, { passive: true }));
+
+/* ---------- Timer ---------- */
+let timer = null; // { card, total, left, endAt, running, done }
+const minsOf = c => { const m = /(\d+)/.exec(c.dur); return m ? +m[1] : 5; };
+const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+function timerFor(c) {
+  if (!timer || timer.card !== c.id) timer = { card: c.id, total: minsOf(c) * 60000, left: minsOf(c) * 60000, running: false, done: false };
+  return timer;
+}
+function timerBox(c) {
+  const t = timerFor(c);
+  const frac = t.total ? 1 - t.left / t.total : 0;
+  const R = 26, C = 2 * Math.PI * R;
+  return `<section class="timer${t.running ? ' run' : ''}${t.done ? ' done' : ''}" style="${vars(c.stage)}">
+    <svg class="ring" viewBox="0 0 64 64" width="64" height="64"><circle cx="32" cy="32" r="${R}" class="rbg"/>
+      <circle cx="32" cy="32" r="${R}" class="rfg" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - frac)}" id="tring"/></svg>
+    <div class="tmain"><span class="ttime" id="ttime">${t.done ? 'Zeit um' : mmss(t.left)}</span>
+      <span class="tsub">${t.running ? 'Klangschale am Ende' : t.done ? '' : 'Timer mit Klangschale'}</span></div>
+    <div class="tbtns">
+      ${t.running ? '' : `<button class="tadj" data-tadj="-1" aria-label="eine Minute weniger">−</button><button class="tadj" data-tadj="1" aria-label="eine Minute mehr">+</button>`}
+      <button class="tgo" data-timer="${t.running ? 'pause' : t.done ? 'reset' : 'start'}">${t.running ? 'Pause' : t.done ? 'Neu' : t.left < t.total ? 'Weiter' : 'Start'}</button>
+    </div>
+  </section>`;
+}
+setInterval(() => {
+  if (!timer || !timer.running) return;
+  timer.left = timer.endAt - Date.now();
+  if (timer.left <= 0) { timer.left = 0; timer.running = false; timer.done = true; bell(3); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); render(true); return; }
+  const el = document.getElementById('ttime'); if (el) el.textContent = mmss(timer.left);
+  const ring = document.getElementById('tring');
+  if (ring) { const C = 2 * Math.PI * 26; ring.setAttribute('stroke-dashoffset', C * (timer.left / timer.total)); }
+}, 250);
 
 /* ---------- Bausteine ---------- */
 function cardTile(c) {
@@ -100,7 +203,6 @@ function cardTile(c) {
     <span class="tile-end">${used ? '<span class="check" aria-label="genutzt">✓</span>' : ''}${dots(c.depth)}</span>
   </a>`;
 }
-
 function fullCard(c) {
   const steps = c.steps.map(s => `<li>${esc(s)}</li>`).join('');
   return `<article class="card" style="${vars(c.stage)}">
@@ -112,40 +214,136 @@ function fullCard(c) {
     <footer><span>zu zweit · ${esc(c.dur)}</span><span class="depth">${dots(c.depth)}</span></footer>
   </article>`;
 }
+function guideCard() {
+  const flow = Object.entries(STAGES).map(([s, c]) => `<li style="--k:${c}"><i></i>${esc(s)}</li>`).join('');
+  return `<details class="guide card" style="--c:#6E6A64;--t:#F4F2EE;--t2:#E6E2DA">
+    <summary><span class="stage">SO SPIELT IHR</span><span class="more">lesen</span></summary>
+    <h1>Raum für alles, was sich zeigt</h1>
+    <p class="intro">Für eine Begegnung zieht ihr drei Karten: eine aus <b style="color:${STAGES['Ankommen']}">Ankommen</b> für den Beginn, eine aus <b style="color:${STAGES['Spüren']}">Spüren</b>, <b style="color:${STAGES['Begegnen']}">Begegnen</b>, <b style="color:${STAGES['Zuhören']}">Zuhören</b> oder <b style="color:${STAGES['Teilen']}">Teilen</b> und eine aus <b style="color:${STAGES['Wachsen']}">Wachsen</b> zum Abschluss.</p>
+    <ul class="flow">${flow}</ul>
+    <p class="small">Lasst euch Zeit zwischen den einzelnen Schritten. Es gibt kein Richtig und kein Falsch. Jede und jeder darf jederzeit „Stopp“ sagen oder eine Karte zurücklegen. Die Punkte unten rechts zeigen, wie tief eine Karte geht.</p>
+    <footer><span></span><span class="depth">${dots(3)}</span></footer>
+  </details>`;
+}
+function progress(label) {
+  const f = flow(); const s = cur();
+  const total = 3 + (s && s.cards.length ? s.cards.length : 1);
+  let at = { who: 0, in: 1, time: 2, card: 2 + (f.i || 0) + 1, out: total, end: total + 1 }[f.step];
+  const bar = Array.from({ length: total + 1 }, (_, i) => `<i class="${i <= at ? 'on' : ''}"></i>`).join('');
+  return `<div class="flowtop"><div class="pbar">${bar}</div>
+    <div class="flowrow"><span>${label}</span><button class="link" data-act="pause">später weiter</button></div></div>`;
+}
 
 /* ---------- Ansichten ---------- */
-function viewStart() {
-  const flow = Object.entries(STAGES).map(([s, c]) => `<li style="--k:${c}"><i></i>${esc(s)}</li>`).join('');
-  let drawn = '';
-  const d = state.draw;
-  if (d && d.plan && d.ids && d.ids.every(id => byId[id])) {
-    const n = d.ids.length;
-    if (!d.before) { d.before = {}; d.after = {}; d.ts = Date.now(); }
-    drawn = `<section class="draw">
-      ${weatherBox('before', 'Check-in', 'Wie ist dein inneres Wetter gerade?')}
-      <h2>${n === 1 ? 'Eure Karte' : n === 2 ? 'Eure zwei Karten' : 'Eure drei Karten'}</h2>
-      ${d.ids.map((id, i) => `<div class="slot"><div class="slot-label">${LABELS[d.plan[i]]}
-        <button class="link" data-redraw="${i}">andere Karte</button></div>${cardTile(byId[id])}</div>`).join('')}
-      ${weatherBox('after', 'Check-out', 'Und wie ist es jetzt?')}
-    </section>`;
-  }
-  const usedCount = Object.keys(state.used).length;
-  return `<section class="guide card" style="--c:#6E6A64;--t:#F4F2EE;--t2:#E6E2DA">
-      <header><span class="stage">SO SPIELT IHR</span></header>
-      <h1>Raum für alles, was sich zeigt</h1>
-      <p class="intro">Für eine Begegnung zieht ihr drei Karten: eine aus <b style="color:${STAGES['Ankommen']}">Ankommen</b> für den Beginn, eine aus <b style="color:${STAGES['Spüren']}">Spüren</b>, <b style="color:${STAGES['Begegnen']}">Begegnen</b>, <b style="color:${STAGES['Zuhören']}">Zuhören</b> oder <b style="color:${STAGES['Teilen']}">Teilen</b> und eine aus <b style="color:${STAGES['Wachsen']}">Wachsen</b> zum Abschluss.</p>
-      <ul class="flow">${flow}</ul>
-      <p class="small">Lasst euch Zeit zwischen den einzelnen Schritten. Es gibt kein Richtig und kein Falsch. Jede und jeder darf jederzeit „Stopp“ sagen oder eine Karte zurücklegen. Die Punkte unten rechts zeigen, wie tief eine Karte geht.</p>
-      <footer><span></span><span class="depth">${dots(3)}</span></footer>
+function viewHome() {
+  const last = [...state.sessions].filter(x => x.done).sort((a, b) => b.ts - a.ts)[0];
+  const f = flow();
+  return `<section class="hero">
+      <img class="heroimg" src="icons/icon-512.png" alt="">
+      <h1>Begegnung</h1>
+      <p>Karten für Paare. Nehmt euch Zeit füreinander, Schritt für Schritt.</p>
+      ${f ? `<button class="btn big" data-act="resume">Begegnung fortsetzen</button>
+             <button class="link center" data-act="discard">verwerfen und neu beginnen</button>`
+          : `<button class="btn big" data-act="startflow">Begegnung starten</button>`}
+      ${last ? `<p class="hint center">Zuletzt: ${fmtDate(last.ts)} · ${last.people.map(pname).map(esc).join(' & ')}</p>` : ''}
     </section>
-    ${drawn}
-    <div class="drawbar"><span>${drawn ? 'Neu ziehen' : 'Karten ziehen'}</span>
-      <div class="drawbtns">
-        <button class="btn" data-draw="1">1 Karte</button>
-        <button class="btn" data-draw="2">2 Karten</button>
-        <button class="btn" data-draw="3">3 Karten</button>
-      </div></div>
-    <p class="hint">Eine Karte kommt aus allen Kategorien, zwei aus Ankommen und Spüren, Begegnen, Zuhören oder Teilen. Gezogen werden zuerst Karten, die ihr noch nicht genutzt habt. ${usedCount ? `Genutzt: ${usedCount} von ${CARDS.length}.` : `In dieser Demo sind ${CARDS.length} Karten.`}</p>`;
+    ${guideCard()}`;
+}
+
+function viewWho() {
+  const f = flow();
+  const chips = state.people.map(p => `<button class="pchip${f.pick.includes(p.id) ? ' on' : ''}" data-pick="${p.id}" style="--pc:${pcol(p.id)}">${esc(p.name)}</button>`).join('');
+  return `${progress('Wer ist dabei?')}
+    <h2 class="ask">Wer ist heute dabei?</h2>
+    <p class="hint">Zu zweit: zwei Namen wählen. Allein: nur deinen Namen.</p>
+    <div class="pchips">${chips}</div>
+    <form class="addp" data-form="addp"><input id="newname" maxlength="24" placeholder="Neuer Name" autocomplete="off"><button class="btn small">+ Hinzufügen</button></form>
+    <button class="btn big" data-act="begin" ${f.pick.length ? '' : 'disabled'}>${f.pick.length === 1 ? 'Allein weiter' : 'Weiter'}</button>`;
+}
+
+function viewMood(phase) {
+  const f = flow(); const s = cur();
+  const pid = s.people[f.p]; const other = s.people[1 - f.p]; const solo = s.people.length < 2;
+  const a = s[phase][pid] || {};
+  const name = esc(pname(pid));
+  const w = WEATHER.map(([wn, ic]) => `<button class="wbig${a.w === wn ? ' on' : ''}" data-mood="${phase}|w|${wn}"><span>${ic}</span><small>${wn}</small></button>`).join('');
+  const c = CONN.map((lab, i) => `<button class="cbtn${a.c === i + 1 ? ' on' : ''}" data-mood="${phase}|c|${i + 1}">${connIcon(i + 1)}<small>${lab}</small></button>`).join('');
+  const before = phase === 'before';
+  return `${progress(before ? 'Check-in' : 'Check-out')}
+    <div class="who-big" style="--pc:${pcol(pid)}"><span>${name.charAt(0)}</span>${name}</div>
+    <h2 class="ask">${before ? 'Wie ist dein inneres Wetter gerade?' : 'Und wie ist dein inneres Wetter jetzt?'}</h2>
+    <div class="wgrid">${w}</div>
+    ${solo ? '' : `<h2 class="ask">Wie verbunden fühlst du dich ${before ? '' : 'jetzt '}mit ${esc(pname(other))}?</h2>
+    <div class="cgrid">${c}</div>`}
+    <button class="link center" data-act="skipmood">überspringen</button>`;
+}
+
+function viewTime() {
+  const opt = (n, t, sub) => `<button class="timebtn" data-plan="${n}"><b>${t}</b><span>${sub}</span></button>`;
+  return `${progress('Karten')}
+    <h2 class="ask">Wie viel Zeit habt ihr?</h2>
+    <div class="timegrid">
+      ${opt(1, 'Kurz', '1 Karte aus allen Kategorien')}
+      ${opt(2, 'Mittel', '2 Karten: Ankommen und eine Begegnung')}
+      ${opt(3, 'Lang', '3 Karten: Ankommen, Begegnung, Wachsen')}
+    </div>`;
+}
+
+function viewFlowCard() {
+  const f = flow(); const s = cur();
+  const c = byId[s.cards[f.i]];
+  const n = s.cards.length;
+  const notes = state.notes.filter(x => x.card === c.id && x.session === s.ts);
+  const last = f.i === n - 1;
+  return `${progress(`Karte ${f.i + 1} von ${n} · ${LABELS[s.plan[f.i]]}`)}
+    ${fullCard(c)}
+    ${timerBox(c)}
+    <div class="cardacts"><button class="link" data-act="swap">andere Karte ziehen</button></div>
+    <details class="notebox" style="${vars(c.stage)}" ${notes.length ? 'open' : ''}>
+      <summary>${notes.length ? `Notizen (${notes.length})` : 'Notiz hinzufügen'}</summary>
+      ${notes.map(x => `<p class="flownote">${esc(x.text)}</p>`).join('')}
+      <textarea id="note" rows="3" placeholder="Was habt ihr erlebt?"></textarea>
+      <button class="btn small" data-addnote="${c.id}">Speichern</button>
+    </details>
+    <div class="navrow">
+      ${f.i > 0 ? '<button class="btn ghost" data-act="prevcard">Zurück</button>' : ''}
+      <button class="btn" data-act="nextcard">${last ? 'Weiter zum Check-out' : 'Nächste Karte'}</button>
+    </div>`;
+}
+
+function moodLine(s, pid) {
+  const b = s.before[pid] || {}, a = s.after[pid] || {};
+  const w = x => x.w ? `${wIcon(x.w)} ${x.w}` : '–';
+  const c = x => x.c ? CONN[x.c - 1] : '–';
+  return `<div class="mline" style="--pc:${pcol(pid)}"><b>${esc(pname(pid))}</b>
+    <span>${w(b)} <i>→</i> ${w(a)}</span>
+    ${s.people.length > 1 && (b.c || a.c) ? `<span class="cl">Verbunden: ${c(b)} <i>→</i> ${c(a)}</span>` : ''}</div>`;
+}
+
+function viewEnd() {
+  const s = cur();
+  const notes = state.notes.filter(x => x.session === s.ts);
+  return `${progress('Abschluss')}
+    <h2 class="ask">${s.people.length > 1 ? 'Schön, dass ihr euch Zeit genommen habt.' : 'Schön, dass du dir Zeit genommen hast.'}</h2>
+    <section class="summary">${s.people.map(pid => moodLine(s, pid)).join('')}
+      <div class="scards">${s.cards.map(id => byId[id]).map(c => `<a href="#card/${c.id}" style="${vars(c.stage)}"><i></i>${esc(c.title)}</a>`).join('')}</div>
+      ${notes.map(x => `<p class="flownote">${esc(x.text)}</p>`).join('')}
+    </section>
+    <button class="btn ghost" data-act="exportone">Diese Begegnung kopieren</button>
+    <p class="hint center" id="export-msg"></p>
+    <button class="btn big" data-act="finish">Fertig</button>`;
+}
+
+function viewStart() {
+  const f = flow();
+  if (!f) return viewHome();
+  if (f.step !== 'who' && !cur()) { state.flow = null; save(); return viewHome(); }
+  return f.step === 'who' ? viewWho()
+    : f.step === 'in' ? viewMood('before')
+    : f.step === 'time' ? viewTime()
+    : f.step === 'card' ? viewFlowCard()
+    : f.step === 'out' ? viewMood('after')
+    : f.step === 'end' ? viewEnd() : viewHome();
 }
 
 function viewOverview() {
@@ -171,54 +369,100 @@ function viewCard(id) {
       <button class="link" data-del="${n.ts}">löschen</button></div><p>${esc(n.text)}</p></li>`).join('');
   return `<a class="back" href="#overview">‹ Alle Karten</a>
     ${fullCard(c)}
+    ${timerBox(c)}
     <button class="btn${used ? ' done' : ''}" data-used="${c.id}">${used ? `✓ Genutzt am ${fmtDate(used)}` : 'Als genutzt markieren'}</button>
     <section class="notes" style="${vars(c.stage)}">
       <h2>Eure Erfahrungen</h2>
       <textarea id="note" rows="4" placeholder="Was habt ihr erlebt? Was hat sich gezeigt?"></textarea>
       <button class="btn small" data-addnote="${c.id}">Notiz speichern</button>
       ${list ? `<ul class="note-list">${list}</ul>` : ''}
-    </section>
-    <p class="hint">Notizen bleiben nur auf diesem Gerät gespeichert.</p>`;
+    </section>`;
 }
 
-function viewNotes() {
+/* Diagramm: vorher (hohl) und nachher (voll) je Begegnung, Linie durch alle Punkte */
+function chart(sessions, pid, key, levels, labelFn) {
+  const pts = [];
+  sessions.forEach((s, i) => {
+    const b = s.before[pid] || {}, a = s.after[pid] || {};
+    const vb = key === 'w' ? wVal(b.w) : b.c, va = key === 'w' ? wVal(a.w) : a.c;
+    if (vb) pts.push({ i, x: -0.22, v: vb, after: false });
+    if (va) pts.push({ i, x: 0.22, v: va, after: true });
+  });
+  if (!pts.length) return '<p class="hint">Noch keine Werte.</p>';
+  const n = sessions.length, W = 340, H = 170, L = 34, R = 10, T = 10, B = 26;
+  const step = n > 1 ? (W - L - R) / (n - 1 + 0.9) : 0;
+  const X = p => (n > 1 ? L + step * (p.i + 0.45) : (L + W - R) / 2) + p.x * Math.max(step, 60);
+  const Y = v => T + (H - T - B) * (1 - (v - 1) / (levels - 1));
+  const col = pcol(pid);
+  let g = '';
+  for (let v = 1; v <= levels; v++) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="grid"/><text x="${L - 6}" y="${Y(v) + 4}" class="ylab">${labelFn(v)}</text>`;
+  const shown = new Set();
+  sessions.forEach((s, i) => {
+    if (n > 8 && i % Math.ceil(n / 6) && i !== n - 1) return;
+    const x = n > 1 ? L + step * (i + 0.45) : (L + W - R) / 2;
+    if (!shown.has(x)) g += `<text x="${x}" y="${H - 6}" class="xlab">${fmtShort(s.ts)}</text>`;
+    shown.add(x);
+  });
+  const line = pts.map(p => `${X(p).toFixed(1)},${Y(p.v).toFixed(1)}`).join(' ');
+  const marks = pts.map(p => `<circle cx="${X(p)}" cy="${Y(p.v)}" r="5" fill="${p.after ? col : '#FFF'}" stroke="${col}" stroke-width="2"/>`).join('');
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img">${g}<polyline points="${line}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" opacity=".55"/>${marks}</svg>`;
+}
+
+function viewVerlauf() {
+  const done = [...state.sessions].filter(s => s.done || Object.keys(s.before).length).sort((a, b) => a.ts - b.ts);
+  const withData = state.people.filter(p => done.some(s => s.people.includes(p.id)));
+  const latest = done[done.length - 1];
+  let sel = state.filter && person(state.filter) ? state.filter : latest ? latest.people[0] : (withData[0] || state.people[0] || {}).id;
+  const chips = state.people.map(p => `<button class="pchip small${p.id === sel ? ' on' : ''}" data-filter="${p.id}" style="--pc:${pcol(p.id)}">${esc(p.name)}</button>`).join('');
+  const mine = done.filter(s => s.people.includes(sel));
+  const charts = sel && mine.length ? `
+    <section class="chartbox"><h3>Inneres Wetter</h3>${chart(mine, sel, 'w', 6, v => wIcon(WEATHER[6 - v][0]))}</section>
+    <section class="chartbox"><h3>Verbundenheit</h3>${chart(mine, sel, 'c', 5, v => String(v))}
+      <p class="legend">1 = ${CONN[0]}, 5 = ${CONN[4]}</p></section>
+    <p class="legend"><span class="lg hollow"></span> vorher <span class="lg full"></span> nachher</p>`
+    : '<p class="empty">Hier erscheint der Verlauf, sobald ihr eine Begegnung mit Check-in gemacht habt.</p>';
   const notes = [...state.notes].sort((a, b) => b.ts - a.ts);
   const list = notes.map(n => {
-    const c = byId[n.card];
-    if (!c) return '';
-    return `<li style="${vars(c.stage)}"><div class="note-head"><a href="#card/${c.id}"><i></i>${esc(c.stage)} ${c.nr} · ${esc(c.title)}</a>
+    const c = byId[n.card]; if (!c) return '';
+    return `<li style="${vars(c.stage)}"><div class="note-head"><a href="#card/${c.id}"><i></i>${esc(cardRef(c))}</a>
       <span>${fmtDateTime(n.ts)}</span></div><p>${esc(n.text)}</p>
       <div class="note-foot"><button class="link" data-del="${n.ts}">löschen</button></div></li>`;
   }).join('');
-  const fmtW = (o, p) => o[p] ? `${wIcon(o[p])} ${o[p]}` : '–';
-  const sess = [...state.sessions].sort((a, b) => b.ts - a.ts).map(x => {
-    const cards = x.cards.map(id => byId[id]).filter(Boolean).map(c => `<a href="#card/${c.id}" style="${vars(c.stage)}"><i></i>${esc(c.title)}</a>`).join('');
-    const rows = [1, 2].filter(p => x.before[p] || x.after[p]).map(p =>
-      `<div class="wline"><span class="who">${p}</span>${fmtW(x.before, p)} <span class="arrow">→</span> ${fmtW(x.after, p)}</div>`).join('');
-    return `<li><div class="note-head"><span>${fmtDateTime(x.ts)}</span><button class="link" data-delsess="${x.ts}">löschen</button></div><div class="scards">${cards}</div>${rows}</li>`;
-  }).join('');
+  const sess = [...done].reverse().map(s => `<li><div class="note-head"><span>${fmtDateTime(s.ts)} · ${s.people.map(pname).map(esc).join(' & ')}</span>
+      <button class="link" data-delsess="${s.ts}">löschen</button></div>
+      <div class="scards">${s.cards.map(id => byId[id]).filter(Boolean).map(c => `<a href="#card/${c.id}" style="${vars(c.stage)}"><i></i>${esc(c.title)}</a>`).join('')}</div>
+      ${s.people.map(pid => moodLine(s, pid)).join('')}</li>`).join('');
+  const people = state.people.map(p => `<li><input value="${esc(p.name)}" data-rename="${p.id}" maxlength="24" aria-label="Name">
+      <button class="link" data-delperson="${p.id}">entfernen</button></li>`).join('');
   const any = notes.length || state.sessions.length;
-  return `<h1 class="page">Eure Notizen</h1>
+  return `<h1 class="page">Verlauf</h1>
+    ${state.people.length ? `<div class="pchips">${chips}</div>` : ''}
+    ${charts}
     ${any ? `<button class="btn" data-act="export">Alle Notizen kopieren</button>
-    <p class="hint" id="export-msg">Kopiert alles als Text in die Zwischenablage, mit der jeweiligen Karte dazu.</p>` : ''}
-    ${sess ? `<h2 class="sub">Inneres Wetter</h2><ul class="note-list sessions">${sess}</ul><h2 class="sub">Notizen zu Karten</h2>` : ''}
-    ${list ? `<ul class="note-list all">${list}</ul>` : '<p class="empty">Noch keine Notizen. Öffnet eine Karte und schreibt nach der Übung auf, was ihr erlebt habt.</p>'}
+      <p class="hint" id="export-msg">Kopiert alles als Text in die Zwischenablage, mit Namen und Karten.</p>` : ''}
+    ${sess ? `<h2 class="sub">Begegnungen</h2><ul class="note-list sessions">${sess}</ul>` : ''}
+    ${list ? `<h2 class="sub">Notizen zu Karten</h2><ul class="note-list all">${list}</ul>` : ''}
+    ${people ? `<h2 class="sub">Namen</h2><ul class="plist">${people}</ul><p class="hint">Antippen zum Umbenennen.</p>` : ''}
     <p class="hint">Alles wird nur auf diesem Gerät gespeichert (im Browser), nichts wird hochgeladen.</p>
-    ${any ? '<button class="btn ghost danger" data-act="delnotes">Alle Notizen löschen</button>' : ''}
-    ${notes.length || state.sessions.length || Object.keys(state.used).length ? '<button class="btn ghost danger" data-act="reset">Alles zurücksetzen (auch genutzte Karten)</button>' : ''}`;
+    ${any ? '<button class="btn ghost danger" data-act="delnotes">Alle Notizen und Begegnungen löschen</button>' : ''}
+    ${any || Object.keys(state.used).length ? '<button class="btn ghost danger" data-act="reset">Alles zurücksetzen</button>' : ''}`;
 }
 
 /* ---------- Export ---------- */
-function exportText() {
-  const cardRef = c => c ? `${c.stage} ${c.nr} · ${c.title}` : 'Karte';
+function sessionText(s) {
+  const cards = s.cards.map(id => cardRef(byId[id])).join(', ');
+  const rows = s.people.map(pid => {
+    const b = s.before[pid] || {}, a = s.after[pid] || {};
+    return `${pname(pid)}: Wetter ${b.w || '–'} → ${a.w || '–'}` + (s.people.length > 1 ? `, verbunden ${b.c ? CONN[b.c - 1] : '–'} → ${a.c ? CONN[a.c - 1] : '–'}` : '');
+  }).join('\n');
+  return `[Begegnung] ${fmtDateTime(s.ts)} · ${s.people.map(pname).join(' & ')}\nKarten: ${cards || '–'}\n${rows}`;
+}
+function exportText(onlySession) {
+  const notes = state.notes.filter(n => !onlySession || n.session === onlySession.ts);
+  const sess = onlySession ? [onlySession] : state.sessions;
   const items = [
-    ...state.notes.map(n => ({ ts: n.ts, text: `[${cardRef(byId[n.card])}] ${fmtDateTime(n.ts)}\n${n.text}` })),
-    ...state.sessions.map(x => {
-      const cards = x.cards.map(id => cardRef(byId[id])).join(', ');
-      const rows = [1, 2].filter(p => x.before[p] || x.after[p])
-        .map(p => `Person ${p}: ${x.before[p] || '–'} → ${x.after[p] || '–'}`).join('\n');
-      return { ts: x.ts, text: `[Inneres Wetter] ${fmtDateTime(x.ts)}\nKarten: ${cards}${rows ? '\n' + rows : ''}` };
-    }),
+    ...notes.map(n => ({ ts: n.ts, text: `[${cardRef(byId[n.card])}] ${fmtDateTime(n.ts)}\n${n.text}` })),
+    ...sess.map(s => ({ ts: s.ts, text: sessionText(s) })),
   ].sort((a, b) => a.ts - b.ts);
   return `Begegnung · Notizen (Export ${new Date().toLocaleString('de-DE')})\n\n` + items.map(i => i.text).join('\n\n');
 }
@@ -232,89 +476,141 @@ async function copyText(text) {
   ta.remove();
   return ok;
 }
+function doExport(btn, text) {
+  const label = btn.textContent;
+  copyText(text).then(ok => {
+    const msg = document.getElementById('export-msg');
+    if (ok) { btn.textContent = '✓ Kopiert'; msg.textContent = 'Jetzt einfach im Chat einfügen.'; }
+    else { msg.innerHTML = 'Kopieren ging nicht automatisch. Markiere den Text und kopiere ihn.<textarea class="exportbox" rows="8" readonly></textarea>'; msg.querySelector('textarea').value = text; }
+    setTimeout(() => { if (btn.isConnected) btn.textContent = label; }, 2500);
+  });
+}
 
 /* ---------- Router ---------- */
-function render() {
+function go(h) { if (location.hash.slice(1) === h) render(); else location.hash = h; }
+function render(keepScroll) {
   const h = location.hash.slice(1) || 'start';
   const [name, arg] = h.split('/');
-  const view = document.getElementById('view');
   const id = arg ? decodeURIComponent(arg) : '';
-  view.innerHTML = name === 'overview' ? viewOverview()
-    : name === 'notes' ? viewNotes()
+  document.getElementById('view').innerHTML = name === 'overview' ? viewOverview()
+    : name === 'verlauf' || name === 'notes' ? viewVerlauf()
     : name === 'card' ? viewCard(id)
     : viewStart();
-  const tab = name === 'card' ? 'overview' : (['overview', 'notes'].includes(name) ? name : 'start');
+  const tab = name === 'card' ? 'overview' : (['overview', 'verlauf'].includes(name) ? name : name === 'notes' ? 'verlauf' : 'start');
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.go === tab));
-  window.scrollTo(0, 0);
+  document.body.classList.toggle('inflow', tab === 'start' && !!flow());
+  if (!keepScroll) window.scrollTo(0, 0);
 }
-window.addEventListener('hashchange', render);
+window.addEventListener('hashchange', () => render());
+
+document.addEventListener('submit', e => {
+  if (e.target.dataset.form !== 'addp') return;
+  e.preventDefault();
+  const name = document.getElementById('newname').value.trim();
+  if (!name) return;
+  const id = 'p' + Date.now().toString(36);
+  state.people.push({ id, name });
+  const pk = state.flow.pick; if (pk.length < 2) pk.push(id); else { pk.shift(); pk.push(id); }
+  save(); render();
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.rename) {
+    const p = person(t.dataset.rename); const v = t.value.trim();
+    if (p && v) { p.name = v; save(); render(); }
+  }
+});
 
 document.addEventListener('click', e => {
   const t = e.target.closest('button');
-  if (!t) return;
-  if (t.dataset.go) { location.hash = t.dataset.go; return; }
-  if (t.dataset.w) {
-    const [phase, person, w] = t.dataset.w.split('|');
-    const d = state.draw;
-    if (d[phase][person] === w) delete d[phase][person]; else d[phase][person] = w;
-    syncSession(); save();
-    t.closest('.wrow').querySelectorAll('.wchip').forEach(b => b.classList.toggle('on', b === t && d[phase][person] === w));
-    return;
+  if (!t || t.disabled) return;
+  const d = t.dataset;
+  if (d.go) { go(d.go); return; }
+  if (d.timer) {
+    if (d.timer === 'start') { if (timer.left === timer.total) bell(1); else audio(); timer.endAt = Date.now() + timer.left; timer.running = true; }
+    else if (d.timer === 'pause') { timer.left = timer.endAt - Date.now(); timer.running = false; }
+    else { timer.left = timer.total; timer.done = false; }
+    render(true); return;
   }
-  if (t.dataset.draw) { newDraw(+t.dataset.draw); render(); return; }
-  if (t.dataset.redraw !== undefined) {
-    const i = +t.dataset.redraw;
-    state.draw.ids[i] = drawSlot(state.draw.plan[i], state.draw.ids[i]); syncSession(); save(); render(); return;
+  if (d.tadj) { timer.total = Math.max(60000, Math.min(60 * 60000, timer.total + (+d.tadj) * 60000)); timer.left = timer.total; timer.done = false; render(true); return; }
+  if (d.act === 'startflow') { startFlow(); return; }
+  if (d.act === 'resume') { render(); return; }
+  if (d.act === 'pause') { state.flow.paused = true; save(); document.body.classList.remove('inflow'); document.getElementById('view').innerHTML = viewHome(); window.scrollTo(0, 0); return; }
+  if (d.act === 'discard') {
+    const s = cur(); if (s && !s.done && !Object.keys(s.before).length) state.sessions = state.sessions.filter(x => x !== s);
+    startFlow(); return;
   }
-  if (t.dataset.used) {
-    const id = t.dataset.used;
-    if (state.used[id]) delete state.used[id]; else state.used[id] = Date.now();
+  if (d.pick) {
+    const pk = state.flow.pick; const i = pk.indexOf(d.pick);
+    if (i >= 0) pk.splice(i, 1); else { pk.push(d.pick); if (pk.length > 2) pk.shift(); }
     save(); render(); return;
   }
-  if (t.dataset.addnote) {
-    const ta = document.getElementById('note');
-    const text = ta.value.trim();
+  if (d.act === 'begin') { beginSession(); return; }
+  if (d.mood) {
+    const [phase, k, v] = d.mood.split('|');
+    const s = cur(); const pid = s.people[flow().p];
+    const a = s[phase][pid] = s[phase][pid] || {};
+    a[k] = k === 'c' ? +v : v;
+    save();
+    t.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === t));
+    moodAnswered(phase); return;
+  }
+  if (d.act === 'skipmood') { nextMood(flow().step === 'in' ? 'before' : 'after'); return; }
+  if (d.plan) { choosePlan(+d.plan); return; }
+  if (d.act === 'swap') { const s = cur(); const i = flow().i; s.cards[i] = drawSlot(s.plan[i], s.cards[i]); save(); render(); return; }
+  if (d.act === 'nextcard') { finishCard(); return; }
+  if (d.act === 'prevcard') { setStep('card', { i: flow().i - 1 }); return; }
+  if (d.act === 'finish') { state.flow = null; save(); go('verlauf'); return; }
+  if (d.act === 'exportone') { doExport(t, exportText(cur())); return; }
+  if (d.act === 'export') { doExport(t, exportText()); return; }
+  if (d.filter) { state.filter = d.filter; save(); render(); return; }
+  if (d.used) {
+    if (state.used[d.used]) delete state.used[d.used]; else state.used[d.used] = Date.now();
+    save(); render(); return;
+  }
+  if (d.addnote) {
+    const ta = document.getElementById('note'); const text = ta.value.trim();
     if (!text) { ta.focus(); return; }
-    state.notes.push({ card: t.dataset.addnote, ts: Date.now(), text });
-    if (!state.used[t.dataset.addnote]) state.used[t.dataset.addnote] = Date.now();
+    const s = flow() && cur();
+    const n = { card: d.addnote, ts: Date.now(), text };
+    if (s && (location.hash.slice(1) || 'start') === 'start') n.session = s.ts;
+    state.notes.push(n);
+    if (!state.used[d.addnote]) state.used[d.addnote] = Date.now();
     save(); render(); return;
   }
-  if (t.dataset.del) {
-    if (confirm('Diese Notiz löschen?')) {
-      state.notes = state.notes.filter(n => String(n.ts) !== t.dataset.del);
+  if (d.del) {
+    if (confirm('Diese Notiz löschen?')) { state.notes = state.notes.filter(n => String(n.ts) !== d.del); save(); render(); }
+    return;
+  }
+  if (d.delsess) {
+    if (confirm('Diese Begegnung (Check-in und Check-out) löschen? Notizen bleiben erhalten.')) {
+      state.sessions = state.sessions.filter(x => String(x.ts) !== d.delsess);
+      if (state.flow && String(state.flow.ts) === d.delsess) state.flow = null;
       save(); render();
     }
     return;
   }
-  if (t.dataset.act === 'export') {
-    const text = exportText();
-    copyText(text).then(ok => {
-      const msg = document.getElementById('export-msg');
-      if (ok) { t.textContent = '✓ Kopiert'; msg.textContent = 'Jetzt einfach im Chat einfügen.'; }
-      else { msg.innerHTML = 'Kopieren ging nicht automatisch. Markiere den Text unten und kopiere ihn.<textarea class="exportbox" rows="8" readonly></textarea>'; msg.querySelector('textarea').value = text; }
-      setTimeout(() => { if (t.isConnected) t.textContent = 'Alle Notizen kopieren'; }, 2500);
-    });
-    return;
-  }
-  if (t.dataset.delsess) {
-    if (confirm('Diesen Check-in löschen?')) {
-      state.sessions = state.sessions.filter(x => String(x.ts) !== t.dataset.delsess);
-      if (state.draw && String(state.draw.ts) === t.dataset.delsess) { state.draw.before = {}; state.draw.after = {}; }
+  if (d.delperson) {
+    const used = state.sessions.some(s => s.people.includes(d.delperson));
+    if (confirm(used ? 'Diesen Namen und seine Begegnungen entfernen?' : 'Diesen Namen entfernen?')) {
+      state.people = state.people.filter(p => p.id !== d.delperson);
+      state.sessions = state.sessions.filter(s => !s.people.includes(d.delperson));
+      state.lastPair = state.lastPair.filter(x => x !== d.delperson);
+      if (state.flow && state.flow.pick) state.flow.pick = state.flow.pick.filter(x => x !== d.delperson);
+      if (state.flow && state.flow.ts && !cur()) state.flow = null;
       save(); render();
     }
     return;
   }
-  if (t.dataset.act === 'delnotes') {
-    if (confirm('Alle Notizen und Check-ins löschen? Genutzte Karten bleiben markiert.')) {
-      state.notes = []; state.sessions = [];
-      if (state.draw) { state.draw.before = {}; state.draw.after = {}; }
-      save(); render();
+  if (d.act === 'delnotes') {
+    if (confirm('Alle Notizen und Begegnungen löschen? Namen und genutzte Karten bleiben.')) {
+      state.notes = []; state.sessions = []; state.flow = null; save(); render();
     }
     return;
   }
-  if (t.dataset.act === 'reset') {
-    if (confirm('Alle genutzten Karten, Notizen und Check-ins auf diesem Gerät löschen?')) {
-      state = { used: {}, notes: [], sessions: [], draw: null }; save(); render();
+  if (d.act === 'reset') {
+    if (confirm('Wirklich alles auf diesem Gerät löschen: Namen, Notizen, Begegnungen und genutzte Karten?')) {
+      state = blank(); save(); render();
     }
   }
 });
