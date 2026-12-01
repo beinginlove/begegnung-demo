@@ -163,11 +163,11 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 /* ---------- Timer ---------- */
 // Welche Karten einen Timer haben: 'single' = einmal, 'turns' = zwei Runden nacheinander (abwechselnd); Minuten je Runde
 const TIMERS = {
-  'Ankommen-1': ['single', 5], 'Ankommen-4': ['single', 5],
+  'Ankommen-1': ['single', 5], 'Ankommen-4': ['single', 3],
   'Spüren-1': ['turns', 2], 'Spüren-4': ['turns', 5], 'Spüren-7': ['turns', 7],
   'Begegnen-1': ['single', 2], 'Begegnen-2': ['single', 3],
   'Zuhören-1': ['turns', 5], 'Zuhören-2': ['turns', 5], 'Zuhören-3': ['turns', 2], 'Zuhören-5': ['turns', 5],
-  'Teilen-1': ['turns', 5], 'Teilen-2': ['turns', 7], 'Teilen-3': ['turns', 5], 'Teilen-6': ['turns', 7],
+  'Teilen-1': ['turns', 5], 'Teilen-2': ['turns', 7], 'Teilen-3': ['turns', 5], 'Teilen-6': ['turns', 3],
 };
 let timer = null; // { card, names, round, total, left, endAt, running, done, between }
 const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
