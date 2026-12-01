@@ -1,4 +1,4 @@
-const CACHE = 'begegnung-demo-v13';
+const CACHE = 'begegnung-demo-v14';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'cards.js', 'manifest.webmanifest',
   'icons/logo-96.png', 'sounds/chime.mp3', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => {

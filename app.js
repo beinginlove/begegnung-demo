@@ -274,6 +274,30 @@ function fullCard(c) {
     <footer><span>zu zweit · ${esc(c.dur)}</span><span class="depth">${dots(c.depth)}</span></footer>
   </article>`;
 }
+const WAY = {
+  'Ankommen': 'im eigenen Körper und beieinander ankommen.',
+  'Spüren': 'in den Körper lauschen und wahrnehmen, was da ist.',
+  'Begegnen': 'sich begegnen, mit Blick und Berührung, oft ohne Worte.',
+  'Zuhören': 'zuhören, ohne zu lösen, und Raum halten.',
+  'Teilen': 'aussprechen, was sonst oft ungesagt bleibt.',
+  'Wachsen': 'mitnehmen, was gut tut, und gemeinsam weitergehen.',
+};
+function aboutCard() {
+  const way = Object.entries(STAGES).map(([s, c]) => `<li style="--k:${c}"><i></i><span><b style="color:${c}">${esc(s)}:</b> ${esc(WAY[s])}</span></li>`).join('');
+  return `<details class="guide card about" style="--c:#6B8F5E;--t:#EEF3EC;--t2:#D5E2D0">
+    <summary><span class="stage">WORUM ES GEHT</span><span class="more">lesen</span></summary>
+    <p class="intro">Diese Karten laden euch ein, euch wirklich zu begegnen: mit allem, was gerade da ist. Es geht nicht darum, Probleme zu lösen, sondern darum, Mensch zu sein, echte Nähe zu erleben und miteinander zu wachsen.</p>
+    <h3>Wie die Karten wirken</h3>
+    <ul class="why">
+      <li><b>Zuerst der Körper.</b> Jede Begegnung beginnt mit Ankommen: den eigenen Körper spüren, darin ankommen und wahrnehmen, welche Gefühle und Eindrücke da sind.</li>
+      <li><b>Zuerst Ressourcen.</b> Ankommen und Spüren stärken Ruhe und Sicherheit im Körper. So könnt ihr auch mit schwierigeren Themen klarer und resilienter umgehen.</li>
+      <li><b>Raum halten statt lösen.</b> Ihr hört zu, ohne zu bewerten oder Ratschläge zu geben. Alles, was sich zeigt, darf da sein.</li>
+      <li><b>Grenzen achten.</b> Eure eigenen und die der anderen Person. Nähe entsteht dort, wo sich beide sicher fühlen.</li>
+    </ul>
+    <h3>Der Weg durch die sechs Farben</h3>
+    <ul class="way">${way}</ul>
+  </details>`;
+}
 function guideCard() {
   const flow = Object.entries(STAGES).map(([s, c]) => `<li style="--k:${c}"><i></i>${esc(s)}</li>`).join('');
   return `<details class="guide card" style="--c:#6E6A64;--t:#F4F2EE;--t2:#E6E2DA">
@@ -305,9 +329,9 @@ function viewHome() {
       ${f ? `<button class="btn big" data-act="resume">Begegnung fortsetzen</button>
              <button class="link center" data-act="discard">verwerfen und neu beginnen</button>`
           : `<button class="btn big" data-act="startflow">Begegnung starten</button>`}
-      <p class="res">Zuerst Ressourcen aufbauen: Ankommen und Spüren stärken Ruhe und Sicherheit im Körper. So könnt ihr auch mit schwierigeren Themen klarer und resilienter umgehen, körperlich, emotional und in eurer Beziehung.</p>
       ${last ? `<p class="hint center">Zuletzt: ${fmtDate(last.ts)} · ${last.people.map(pname).map(esc).join(' & ')}</p>` : ''}
     </section>
+    ${aboutCard()}
     ${guideCard()}`;
 }
 
