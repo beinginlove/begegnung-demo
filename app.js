@@ -323,7 +323,7 @@ function viewHome() {
   const last = [...state.sessions].filter(x => x.done).sort((a, b) => b.ts - a.ts)[0];
   const f = flow();
   return `<section class="hero">
-      <img class="heroimg" src="icons/icon-512.png" alt="">
+      <img class="heroimg" src="icons/icon.svg" alt="">
       <h1>Begegnung</h1>
       <p>Karten für Paare. Nehmt euch Zeit füreinander, Schritt für Schritt.</p>
       ${f ? `<button class="btn big" data-act="resume">Begegnung fortsetzen</button>
