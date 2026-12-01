@@ -1,4 +1,4 @@
-const CACHE = 'begegnung-demo-v15';
+const CACHE = 'begegnung-demo-v16';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'cards.js', 'manifest.webmanifest',
   'icons/icon.svg', 'sounds/chime.mp3', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => {
@@ -12,7 +12,8 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   e.respondWith(
-    fetch(e.request).then(r => {
+    // immer beim Server nachfragen (GitHub Pages lässt Dateien sonst bis zu 10 Min. im Browser-Cache)
+    (new URL(e.request.url).origin === location.origin ? fetch(e.request.url, { cache: 'no-cache' }) : fetch(e.request)).then(r => {
       const copy = r.clone();
       caches.open(CACHE).then(c => c.put(e.request, copy));
       return r;
