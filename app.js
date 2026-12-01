@@ -168,7 +168,7 @@ function loadChime() {
 function playChime(at) {
   const ac = audio(); if (!ac) return;
   const src = ac.createBufferSource(); src.buffer = chimeBuf;
-  const g = ac.createGain(); g.gain.value = 0.9;
+  const g = ac.createGain(); g.gain.value = 1;
   src.connect(g); g.connect(ac.destination); src.start(ac.currentTime + (at || 0));
 }
 const bell = n => {
