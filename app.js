@@ -280,7 +280,7 @@ function cardTile(c0) {
   return `<a class="tile${used ? ' used' : ''}" href="#card/${c.id}" style="${vars(c.stage)}">
     <span class="tile-nr">${c.nr}</span>
     <span class="tile-main"><span class="tile-title">${esc(c.title)}</span>
-      <span class="tile-meta">${esc(c.dur)}${n ? ` · ${n} ${T(n > 1 ? 'Notizen' : 'Notiz', n > 1 ? 'notes' : 'note')}` : ''}</span></span>
+      <span class="tile-meta">${esc(c.dur)}${n ? ` · ${n} ${T(n > 1 ? 'Einträge' : 'Eintrag', n > 1 ? 'entries' : 'entry')}` : ''}</span></span>
     <span class="tile-end">${soloTag(c)}${used ? `<span class="check" aria-label="${T('genutzt', 'used')}">✓</span>` : ''}${dots(c.depth)}</span>
   </a>`;
 }
@@ -293,6 +293,7 @@ function fullCard(c0) {
     <p class="intro">${esc(c.intro)}</p>
     <ol>${steps}</ol>
     <div class="q"><span>${T('Nachspüren', 'Reflect')}</span>${esc(c.q)}</div>
+    ${c0.music ? `<div class="music"><span>♪ ${T('Musik-Empfehlung', 'Music suggestion')}</span>„${esc(c0.music.title)}“ · ${esc(c0.music.artist)}<div class="mlinks"><a href="${c0.music.spotify}" target="_blank" rel="noopener">Spotify</a><a href="${c0.music.apple}" target="_blank" rel="noopener">Apple Music</a></div></div>` : ''}
     <footer><span>${c.solo ? T('allein oder zu zweit', 'alone or together') : T('zu zweit', 'together')} · ${esc(c.dur)}</span><span class="depth">${soloTag(c)}${dots(c.depth)}</span></footer>
   </article>`;
 }
@@ -440,7 +441,7 @@ function viewFlowCard() {
     ${timerBox(c)}
     <div class="cardacts"><button class="link" data-act="swap">${T('andere Karte ziehen', 'draw another card')}</button></div>
     <details class="notebox" style="${vars(c.stage)}" ${notes.length ? 'open' : ''}>
-      <summary>${notes.length ? `${T('Notizen', 'Notes')} (${notes.length})` : T('Notiz hinzufügen', 'Add a note')}</summary>
+      <summary>${notes.length ? `${T('Tagebuch', 'Journal')} (${notes.length})` : T('Eintrag ins Tagebuch', 'Add a journal entry')}</summary>
       ${notes.map(x => `<p class="flownote">${esc(x.text)}</p>`).join('')}
       <textarea id="note" rows="3" placeholder="${T('Was habt ihr erlebt?', 'What did you experience?')}"></textarea>
       <button class="btn small" data-addnote="${c.id}">${T('Speichern', 'Save')}</button>
@@ -512,9 +513,9 @@ function viewCard(id) {
     ${timerBox(c)}
     <button class="btn${used ? ' done' : ''}" data-used="${c.id}">${used ? `✓ ${T('Genutzt am', 'Used on')} ${fmtDate(used)}` : T('Als genutzt markieren', 'Mark as used')}</button>
     <section class="notes" style="${vars(c.stage)}">
-      <h2>${T('Eure Erfahrungen', 'Your experiences')}</h2>
+      <h2>${T('Tagebuch', 'Journal')}</h2>
       <textarea id="note" rows="4" placeholder="${T('Was habt ihr erlebt? Was hat sich gezeigt?', 'What did you experience? What showed up?')}"></textarea>
-      <button class="btn small" data-addnote="${c.id}">${T('Notiz speichern', 'Save note')}</button>
+      <button class="btn small" data-addnote="${c.id}">${T('Eintrag speichern', 'Save entry')}</button>
       ${list ? `<ul class="note-list">${list}</ul>` : ''}
     </section>`;
 }
@@ -585,13 +586,13 @@ function viewVerlauf() {
   return `<h1 class="page">${T('Verlauf', 'History')}</h1>
     ${state.people.length ? `<div class="pchips">${chips}</div>` : ''}
     ${charts}
-    ${any ? `<button class="btn" data-act="export">${T('Alle Notizen kopieren', 'Copy all notes')}</button>
+    ${any ? `<button class="btn" data-act="export">${T('Tagebuch kopieren', 'Copy journal')}</button>
       <p class="hint" id="export-msg">${T('Kopiert alles als Text in die Zwischenablage, mit Namen und Karten.', 'Copies everything as text to the clipboard, with names and cards.')}</p>` : ''}
     ${sess ? `<h2 class="sub">${T('Begegnungen', 'Encounters')}</h2><ul class="note-list sessions">${sess}</ul>` : ''}
-    ${list ? `<h2 class="sub">${T('Notizen zu Karten', 'Notes on cards')}</h2><ul class="note-list all">${list}</ul>` : ''}
+    ${list ? `<h2 class="sub">${T('Tagebuch: Einträge zu Karten', 'Journal: entries on cards')}</h2><ul class="note-list all">${list}</ul>` : ''}
     ${people ? `<h2 class="sub">${T('Namen', 'Names')}</h2><ul class="plist">${people}</ul><p class="hint">${T('Antippen zum Umbenennen.', 'Tap to rename.')}</p>` : ''}
     <p class="hint">${T('Alles wird nur auf diesem Gerät gespeichert (im Browser), nichts wird hochgeladen.', 'Everything is stored only on this device (in the browser), nothing is uploaded.')}</p>
-    ${any ? `<button class="btn ghost danger" data-act="delnotes">${T('Alle Notizen und Begegnungen löschen', 'Delete all notes and encounters')}</button>` : ''}
+    ${any ? `<button class="btn ghost danger" data-act="delnotes">${T('Tagebuch und Begegnungen löschen', 'Delete journal and encounters')}</button>` : ''}
     ${any || Object.keys(state.used).length ? `<button class="btn ghost danger" data-act="reset">${T('Alles zurücksetzen', 'Reset everything')}</button>` : ''}`;
 }
 
@@ -611,7 +612,7 @@ function exportText(onlySession) {
     ...notes.map(n => ({ ts: n.ts, text: `[${cardRef(byId[n.card])}] ${fmtDateTime(n.ts)}\n${n.text}` })),
     ...sess.map(s => ({ ts: s.ts, text: sessionText(s) })),
   ].sort((a, b) => a.ts - b.ts);
-  return `${T('Begegnung · Notizen', 'Begegnung · Notes')} (Export ${new Date().toLocaleString(LOC())})\n\n` + items.map(i => i.text).join('\n\n');
+  return `${T('Begegnung · Tagebuch', 'Begegnung · Journal')} (Export ${new Date().toLocaleString(LOC())})\n\n` + items.map(i => i.text).join('\n\n');
 }
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
@@ -745,11 +746,11 @@ document.addEventListener('click', e => {
     save(); render(); return;
   }
   if (d.del) {
-    if (confirm(T('Diese Notiz löschen?', 'Delete this note?'))) { state.notes = state.notes.filter(n => String(n.ts) !== d.del); save(); render(); }
+    if (confirm(T('Diesen Eintrag löschen?', 'Delete this entry?'))) { state.notes = state.notes.filter(n => String(n.ts) !== d.del); save(); render(); }
     return;
   }
   if (d.delsess) {
-    if (confirm(T('Diese Begegnung (Check-in und Check-out) löschen? Notizen bleiben erhalten.', 'Delete this encounter (check-in and check-out)? Notes are kept.'))) {
+    if (confirm(T('Diese Begegnung (Check-in und Check-out) löschen? Tagebuch-Einträge bleiben erhalten.', 'Delete this encounter (check-in and check-out)? Journal entries are kept.'))) {
       state.sessions = state.sessions.filter(x => String(x.ts) !== d.delsess);
       if (state.flow && String(state.flow.ts) === d.delsess) state.flow = null;
       save(); render();
@@ -769,13 +770,13 @@ document.addEventListener('click', e => {
     return;
   }
   if (d.act === 'delnotes') {
-    if (confirm(T('Alle Notizen und Begegnungen löschen? Namen und genutzte Karten bleiben.', 'Delete all notes and encounters? Names and used cards are kept.'))) {
+    if (confirm(T('Tagebuch und alle Begegnungen löschen? Namen und genutzte Karten bleiben.', 'Delete the journal and all encounters? Names and used cards are kept.'))) {
       state.notes = []; state.sessions = []; state.flow = null; save(); render();
     }
     return;
   }
   if (d.act === 'reset') {
-    if (confirm(T('Wirklich alles auf diesem Gerät löschen: Namen, Notizen, Begegnungen und genutzte Karten?', 'Really delete everything on this device: names, notes, encounters and used cards?'))) {
+    if (confirm(T('Wirklich alles auf diesem Gerät löschen: Namen, Tagebuch, Begegnungen und genutzte Karten?', 'Really delete everything on this device: names, journal, encounters and used cards?'))) {
       const lang = state.lang; state = blank(); state.lang = lang; save(); render();
     }
   }

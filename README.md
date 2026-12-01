@@ -4,7 +4,7 @@ Kleine Web-App (PWA) zum Testen des Kartendecks „Begegnung“ (Arbeitstitel) m
 
 - 1, 2 oder 3 Karten ziehen, Check-in und Check-out mit dem „inneren Wetter“
 - Übersicht der Kategorien und Karten
-- Genutzte Karten und Notizen werden nur im Browser gespeichert (localStorage)
+- Genutzte Karten und Tagebuch-Einträge werden nur im Browser gespeichert (localStorage)
 - Auf dem Home-Bildschirm installierbar
 
 Statische Dateien, keine Build-Schritte. Veröffentlicht über GitHub Pages.

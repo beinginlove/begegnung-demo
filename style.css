@@ -280,3 +280,7 @@ details.about + details.guide { margin-top: 12px; }
 .langbtn { font: 600 12px/1 system-ui, sans-serif; letter-spacing: .08em; background: #FFF; border: 1px solid var(--line); border-radius: 99px; padding: 6px 10px; cursor: pointer; color: var(--ink); }
 .solo { display: inline-block; font: 600 10px/1 system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase; color: var(--c, var(--muted)); border: 1px solid currentColor; border-radius: 99px; padding: 3px 6px; }
 .card footer .depth { display: flex; align-items: center; gap: 8px; }
+.music { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--t, #f3efe8); font: 14px/1.4 system-ui, sans-serif; }
+.music > span { display: block; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--c); margin-bottom: 2px; }
+.mlinks { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.mlinks a { padding: 6px 12px; border: 1px solid var(--c); border-radius: 99px; color: var(--c); text-decoration: none; font-size: 13px; }
