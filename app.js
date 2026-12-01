@@ -156,7 +156,26 @@ function strike(at, f0) {  // weicher, heller Glockenspiel-Ton (Meditations-Chim
   });
 }
 const CHIME = [1318.5, 1046.5, 1568, 1174.7];  // E6, C6, G6, D6
-const bell = n => { for (let i = 0; i < (n || 1); i++) strike(i * 1.4, CHIME[i % CHIME.length]); };
+// Victorias eigene Aufnahme (sounds/chime.mp3); synthetischer Ton nur als Ersatz, falls sie nicht lädt
+let chimeBuf = null, chimeLoading = null;
+function loadChime() {
+  const ac = audio(); if (!ac || chimeBuf || chimeLoading) return chimeLoading;
+  chimeLoading = fetch('sounds/chime.mp3').then(r => r.arrayBuffer())
+    .then(b => new Promise((ok, no) => ac.decodeAudioData(b, ok, no)))
+    .then(buf => { chimeBuf = buf; }).catch(() => { chimeLoading = null; });
+  return chimeLoading;
+}
+function playChime(at) {
+  const ac = audio(); if (!ac) return;
+  const src = ac.createBufferSource(); src.buffer = chimeBuf;
+  const g = ac.createGain(); g.gain.value = 0.9;
+  src.connect(g); g.connect(ac.destination); src.start(ac.currentTime + (at || 0));
+}
+const bell = n => {
+  const go = () => { for (let i = 0; i < (n || 1); i++) chimeBuf ? playChime(i * 2.2) : strike(i * 1.4, CHIME[i % CHIME.length]); };
+  if (chimeBuf) go(); else { const l = loadChime(); l ? l.then(go, go) : go(); }
+};
+document.addEventListener('click', () => loadChime(), { once: true });
 
 /* ---------- Bildschirm anlassen (Wake Lock) ---------- */
 let wakeLock = null;
