@@ -61,7 +61,7 @@ main { max-width: 560px; margin: 0 auto; padding: 16px; }
   background: var(--t); color: var(--c); font: 600 13px/24px system-ui, sans-serif; text-align: center;
 }
 .q { background: var(--t); border-radius: 12px; padding: 12px 14px; }
-.q span { display: block; font: 600 11px/1 system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--c); margin-bottom: 6px; }
+.q span { display: block; font: 600 11px/1 system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--c, var(--muted)); margin-bottom: 6px; }
 .card footer { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; font: 13px/1 system-ui, sans-serif; color: var(--muted); }
 .depth { color: var(--c); display: inline-flex; }
 
@@ -278,3 +278,5 @@ details.about + details.guide { margin-top: 12px; }
 .way li i { position: relative; top: 1px; }
 .topr { display: flex; align-items: center; gap: 8px; }
 .langbtn { font: 600 12px/1 system-ui, sans-serif; letter-spacing: .08em; background: #FFF; border: 1px solid var(--line); border-radius: 99px; padding: 6px 10px; cursor: pointer; color: var(--ink); }
+.solo { display: inline-block; font: 600 10px/1 system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase; color: var(--c, var(--muted)); border: 1px solid currentColor; border-radius: 99px; padding: 3px 6px; }
+.card footer .depth { display: flex; align-items: center; gap: 8px; }

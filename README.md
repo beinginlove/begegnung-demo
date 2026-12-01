@@ -1,6 +1,6 @@
 # Begegnung · Karten für Paare (Demo)
 
-Kleine Web-App (PWA) zum Testen des Kartendecks „Begegnung“ (Arbeitstitel) mit einer Auswahl von 24 Karten.
+Kleine Web-App (PWA) zum Testen des Kartendecks „Begegnung“ (Arbeitstitel) mit einer Auswahl von 27 Karten (sechs davon mit Solo-Zeichen).
 
 - 1, 2 oder 3 Karten ziehen, Check-in und Check-out mit dem „inneren Wetter“
 - Übersicht der Kategorien und Karten

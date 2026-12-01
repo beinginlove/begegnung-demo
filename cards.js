@@ -59,7 +59,40 @@ const CARDS = [
   ],
   "q": "Was verändert sich, wenn du aus deiner Mitte heraus begegnest?",
   "dur": "3 Min.",
-  "depth": 2
+  "depth": 2,
+  "solo": true
+ },
+ {
+  "id": "Ankommen-5",
+  "stage": "Ankommen",
+  "nr": 5,
+  "title": "Füße am Boden",
+  "intro": "Wer gut steht, kann sich auch gut begegnen.",
+  "steps": [
+   "Steht euch barfuß gegenüber. Spürt Fersen, Fußballen und Zehen.",
+   "Wiegt euch langsam vor und zurück, bis ihr eure Mitte findet.",
+   "Reicht euch dann die Hände und steht noch einen Moment so da."
+  ],
+  "q": "Wie fühlt sich Halt an, allein und zu zweit?",
+  "dur": "4 Min.",
+  "depth": 1,
+  "solo": true
+ },
+ {
+  "id": "Ankommen-8",
+  "stage": "Ankommen",
+  "nr": 8,
+  "title": "Der Stillpunkt",
+  "intro": "In der Stille findet der Körper zur Ruhe.",
+  "steps": [
+   "Setzt oder legt euch bequem hin und schließt die Augen.",
+   "Lasst den Atem von selbst gehen und sinkt gemeinsam in die Stille.",
+   "Spürt, wie alles ruhiger wird, bis ein Moment tiefer Ruhe entsteht."
+  ],
+  "q": "Wie fühlt sich Ruhe in deinem Körper an?",
+  "dur": "5 Min.",
+  "depth": 1,
+  "solo": true
  },
  {
   "id": "Spüren-1",
@@ -121,7 +154,24 @@ const CARDS = [
   ],
   "q": "Was braucht dieser Teil von dir?",
   "dur": "10 Min.",
-  "depth": 3
+  "depth": 3,
+  "solo": true
+ },
+ {
+  "id": "Spüren-5",
+  "stage": "Spüren",
+  "nr": 5,
+  "title": "Sanfte Selbstberührung",
+  "intro": "Zuerst dir selbst begegnen.",
+  "steps": [
+   "Schließ die Augen.",
+   "Lass deine Hände ganz weich über deinen eigenen Körper streichen.",
+   "Spüre, wo die Berührung gut tut. Dein Gegenüber ist einfach da und hält den Raum."
+  ],
+  "q": "Wie fühlt es sich an, dir selbst so zu begegnen?",
+  "dur": "5 Min.",
+  "depth": 2,
+  "solo": true
  },
  {
   "id": "Begegnen-2",
@@ -345,7 +395,8 @@ const CARDS = [
   ],
   "q": "Was ist in dir leichter geworden?",
   "dur": "15 Min.",
-  "depth": 2
+  "depth": 2,
+  "solo": true
  },
  {
   "id": "Wachsen-8",

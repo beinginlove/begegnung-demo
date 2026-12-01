@@ -98,12 +98,17 @@ function pick(list) {
   return pool[Math.floor(Math.random() * pool.length)];
 }
 function poolFor(kind) {
-  if (kind === 'A') return CARDS.filter(c => c.stage === 'Ankommen');
-  if (kind === 'W') return CARDS.filter(c => c.stage === 'Wachsen');
-  if (kind === 'M') return CARDS.filter(c => MIDDLE.includes(c.stage));
-  return CARDS;
+  const all = kind === 'A' ? CARDS.filter(c => c.stage === 'Ankommen')
+    : kind === 'W' ? CARDS.filter(c => c.stage === 'Wachsen')
+    : kind === 'M' ? CARDS.filter(c => MIDDLE.includes(c.stage)) : CARDS;
+  const s = cur();
+  if (!s || s.people.length !== 1) return all;
+  // Solo-Sitzung: nur Karten mit Solo-Zeichen; fehlt eine passende Stufe, aus allen Solo-Karten ziehen
+  const solo = all.filter(c => c.solo);
+  return solo.length ? solo : CARDS.filter(c => c.solo);
 }
-const drawSlot = (kind, exclude) => pick(poolFor(kind).filter(c => c.id !== exclude)).id;
+const drawSlot = (kind, exclude) => { const l = poolFor(kind); return pick(l.length > 1 ? l.filter(c => c.id !== exclude) : l).id; };
+const soloTag = c => c.solo ? `<span class="solo" title="${T('Auch allein möglich', 'Can also be done alone')}">Solo</span>` : '';
 
 /* ---------- Begegnung (geführter Ablauf) ---------- */
 const flow = () => state.flow;
@@ -203,8 +208,8 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 /* ---------- Timer ---------- */
 // Welche Karten einen Timer haben: 'single' = einmal, 'turns' = zwei Runden nacheinander (abwechselnd); Minuten je Runde
 const TIMERS = {
-  'Ankommen-1': ['single', 5], 'Ankommen-4': ['single', 3],
-  'Spüren-1': ['turns', 2], 'Spüren-4': ['turns', 5], 'Spüren-7': ['turns', 7],
+  'Ankommen-1': ['single', 5], 'Ankommen-4': ['single', 3], 'Ankommen-5': ['single', 4], 'Ankommen-8': ['single', 5],
+  'Spüren-1': ['turns', 2], 'Spüren-5': ['single', 5], 'Spüren-4': ['turns', 5], 'Spüren-7': ['turns', 7],
   'Begegnen-1': ['single', 2], 'Begegnen-2': ['single', 3],
   'Zuhören-1': ['turns', 5], 'Zuhören-2': ['turns', 5], 'Zuhören-3': ['turns', 2], 'Zuhören-5': ['turns', 5],
   'Teilen-1': ['turns', 5], 'Teilen-2': ['turns', 7], 'Teilen-3': ['turns', 5], 'Teilen-6': ['turns', 3],
@@ -276,7 +281,7 @@ function cardTile(c0) {
     <span class="tile-nr">${c.nr}</span>
     <span class="tile-main"><span class="tile-title">${esc(c.title)}</span>
       <span class="tile-meta">${esc(c.dur)}${n ? ` · ${n} ${T(n > 1 ? 'Notizen' : 'Notiz', n > 1 ? 'notes' : 'note')}` : ''}</span></span>
-    <span class="tile-end">${used ? `<span class="check" aria-label="${T('genutzt', 'used')}">✓</span>` : ''}${dots(c.depth)}</span>
+    <span class="tile-end">${soloTag(c)}${used ? `<span class="check" aria-label="${T('genutzt', 'used')}">✓</span>` : ''}${dots(c.depth)}</span>
   </a>`;
 }
 function fullCard(c0) {
@@ -288,7 +293,7 @@ function fullCard(c0) {
     <p class="intro">${esc(c.intro)}</p>
     <ol>${steps}</ol>
     <div class="q"><span>${T('Nachspüren', 'Reflect')}</span>${esc(c.q)}</div>
-    <footer><span>${T('zu zweit', 'together')} · ${esc(c.dur)}</span><span class="depth">${dots(c.depth)}</span></footer>
+    <footer><span>${c.solo ? T('allein oder zu zweit', 'alone or together') : T('zu zweit', 'together')} · ${esc(c.dur)}</span><span class="depth">${soloTag(c)}${dots(c.depth)}</span></footer>
   </article>`;
 }
 const WAY = {
@@ -491,7 +496,7 @@ function viewOverview() {
     </section>`;
   }).join('');
   return `<h1 class="page">${T('Kategorien und Karten', 'Categories and cards')}</h1>
-    <p class="hint">${T('Sechs Kategorien mit je vier Karten aus dem Deck. Die Punkte zeigen, wie tief eine Karte geht.', 'Six categories with four cards each from the deck. The dots show how deep a card goes.')}</p>
+    <p class="hint">${T('Sechs Kategorien mit einer Auswahl aus dem Deck. Die Punkte zeigen, wie tief eine Karte geht. Karten mit <span class="solo">Solo</span> kannst du auch allein machen; in einer Solo-Begegnung werden nur diese gezogen.', 'Six categories with a selection from the deck. The dots show how deep a card goes. Cards marked <span class="solo">Solo</span> can also be done alone; a solo session only draws these.')}</p>
     ${groups}`;
 }
 
