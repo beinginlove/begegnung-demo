@@ -103,7 +103,7 @@ const CARDS = [
   "steps": [
    "Sucht euch ein Lied aus, das Lust auf Bewegung macht, und dreht die Musik auf.",
    "Schüttelt euch zur Musik: Hände, Arme, Schultern, Becken, Beine, der ganze Körper.",
-   "Bewegt euch dann so schräg wie möglich durch den Raum, ausdrücklich außerhalb eurer Komfortzone.",
+   "Bewegt euch dann so schräg wie möglich durch den Raum, ausdrücklich außerhalb eurer Komfortzone. Zum Beispiel affig, wie eine Schlange, wie eine Raubkatze, hüpfend usw.",
    "Wenn die Musik endet, bleibt stehen und spürt nach."
   ],
   "q": "Wie fühlt sich dein Körper jetzt an?",

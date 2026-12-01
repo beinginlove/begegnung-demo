@@ -42,7 +42,7 @@ const CARDS_EN = {
   intro: 'Laughing and having fun are explicitly welcome.',
   steps: ['Choose a song that makes you want to move, and turn the music up.',
    'Shake yourselves to the music: hands, arms, shoulders, pelvis, legs, the whole body.',
-   'Then move through the room as oddly as you can, explicitly outside your comfort zone.',
+   'Then move through the room as oddly as you can, explicitly outside your comfort zone. For example like a monkey, like a snake, like a big cat, hopping, and so on.',
    'When the music ends, stand still and notice how you feel.'],
   q: 'How does your body feel now?' },
  'Spüren-1': { title: 'Hand on the Heart', dur: '5 min',
