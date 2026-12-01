@@ -91,7 +91,7 @@ const drawSlot = (kind, exclude) => pick(poolFor(kind).filter(c => c.id !== excl
 const flow = () => state.flow;
 const cur = () => flow() && state.sessions.find(x => x.ts === flow().ts);
 function startFlow() {
-  state.flow = { step: 'who', pick: state.lastPair.filter(id => person(id)).slice(0, 2) };
+  state.flow = { step: 'who', pick: state.lastPair.filter(id => person(id)) };
   save(); go('start');
 }
 function setStep(step, extra) { Object.assign(state.flow, { step }, extra || {}); save(); render(); }
@@ -123,7 +123,7 @@ function moodAnswered(phase) {
 }
 function nextMood(phase) {
   const f = flow();
-  if (f.p === 0 && cur().people.length > 1) setStep(f.step, { p: 1 });
+  if (f.p < cur().people.length - 1) setStep(f.step, { p: f.p + 1 });
   else if (phase === 'before') setStep('time');
   else { cur().done = true; setStep('end'); }
 }
@@ -161,32 +161,67 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 ['click', 'touchend'].forEach(ev => document.addEventListener(ev, keepAwake, { passive: true }));
 
 /* ---------- Timer ---------- */
-let timer = null; // { card, total, left, endAt, running, done }
-const minsOf = c => { const m = /(\d+)/.exec(c.dur); return m ? +m[1] : 5; };
+// Welche Karten einen Timer haben: 'single' = einmal, 'turns' = zwei Runden nacheinander (abwechselnd); Minuten je Runde
+const TIMERS = {
+  'Ankommen-1': ['single', 5], 'Ankommen-4': ['single', 5],
+  'Spüren-1': ['turns', 2], 'Spüren-4': ['turns', 5], 'Spüren-7': ['turns', 7],
+  'Begegnen-1': ['single', 2], 'Begegnen-2': ['single', 3],
+  'Zuhören-1': ['turns', 5], 'Zuhören-2': ['turns', 5], 'Zuhören-3': ['turns', 2], 'Zuhören-5': ['turns', 5],
+  'Teilen-1': ['turns', 5], 'Teilen-2': ['turns', 7], 'Teilen-3': ['turns', 5], 'Teilen-6': ['turns', 7],
+};
+let timer = null; // { card, names, round, total, left, endAt, running, done, between }
 const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+function turnNames() {
+  const s = flow() && cur();
+  const inFlow = s && (location.hash.slice(1) || 'start') === 'start';
+  if (inFlow) return s.people.map(pname);
+  return ['Person 1', 'Person 2'];
+}
 function timerFor(c) {
-  if (!timer || timer.card !== c.id) timer = { card: c.id, total: minsOf(c) * 60000, left: minsOf(c) * 60000, running: false, done: false };
+  const cfg = TIMERS[c.id];
+  if (!cfg) return null;
+  const names = cfg[0] === 'turns' ? turnNames() : [];
+  const key = c.id + '|' + names.join('|');
+  if (!timer || timer.key !== key) {
+    const total = cfg[1] * 60000;
+    timer = { key, card: c.id, names, rounds: cfg[0] === 'turns' ? Math.max(1, names.length) : 1, round: 0, total, left: total, running: false, done: false, between: false };
+  }
   return timer;
 }
 function timerBox(c) {
   const t = timerFor(c);
+  if (!t) return '';
   const frac = t.total ? 1 - t.left / t.total : 0;
   const R = 26, C = 2 * Math.PI * R;
-  return `<section class="timer${t.running ? ' run' : ''}${t.done ? ' done' : ''}" style="${vars(c.stage)}">
+  const turns = t.rounds > 1;
+  const who = turns ? esc(t.names[t.round]) : '';
+  let sub;
+  if (t.done) sub = turns ? 'Beide Runden sind vorbei.' : '';
+  else if (t.between) sub = `Wechselt. Jetzt ist <b>${who}</b> dran.`;
+  else if (turns) sub = `Runde ${t.round + 1} von ${t.rounds} · <b>${who}</b> ist dran`;
+  else sub = t.running ? 'Klangschale am Ende' : 'Timer mit Klangschale';
+  const label = t.running ? 'Pause' : t.done ? 'Neu' : t.between ? 'Start' : t.left < t.total ? 'Weiter' : 'Start';
+  return `<section class="timer${t.running ? ' run' : ''}${t.done ? ' done' : ''}${t.between ? ' between' : ''}" style="${vars(c.stage)}">
     <svg class="ring" viewBox="0 0 64 64" width="64" height="64"><circle cx="32" cy="32" r="${R}" class="rbg"/>
       <circle cx="32" cy="32" r="${R}" class="rfg" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - frac)}" id="tring"/></svg>
     <div class="tmain"><span class="ttime" id="ttime">${t.done ? 'Zeit um' : mmss(t.left)}</span>
-      <span class="tsub">${t.running ? 'Klangschale am Ende' : t.done ? '' : 'Timer mit Klangschale'}</span></div>
+      <span class="tsub">${sub}${turns && !t.running && !t.done && !t.between && t.round === 0 ? ` · je ${Math.round(t.total / 60000)} Min.` : ''}</span></div>
     <div class="tbtns">
-      ${t.running ? '' : `<button class="tadj" data-tadj="-1" aria-label="eine Minute weniger">−</button><button class="tadj" data-tadj="1" aria-label="eine Minute mehr">+</button>`}
-      <button class="tgo" data-timer="${t.running ? 'pause' : t.done ? 'reset' : 'start'}">${t.running ? 'Pause' : t.done ? 'Neu' : t.left < t.total ? 'Weiter' : 'Start'}</button>
+      ${t.running || t.between || t.round > 0 ? '' : `<button class="tadj" data-tadj="-1" aria-label="eine Minute weniger">−</button><button class="tadj" data-tadj="1" aria-label="eine Minute mehr">+</button>`}
+      <button class="tgo" data-timer="${t.running ? 'pause' : t.done ? 'reset' : 'start'}">${label}</button>
     </div>
   </section>`;
 }
 setInterval(() => {
   if (!timer || !timer.running) return;
   timer.left = timer.endAt - Date.now();
-  if (timer.left <= 0) { timer.left = 0; timer.running = false; timer.done = true; bell(3); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); render(true); return; }
+  if (timer.left <= 0) {
+    timer.running = false;
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    if (timer.round < timer.rounds - 1) { timer.round++; timer.left = timer.total; timer.between = true; bell(2); }
+    else { timer.left = 0; timer.done = true; bell(3); }
+    render(true); return;
+  }
   const el = document.getElementById('ttime'); if (el) el.textContent = mmss(timer.left);
   const ring = document.getElementById('tring');
   if (ring) { const C = 2 * Math.PI * 26; ring.setAttribute('stroke-dashoffset', C * (timer.left / timer.total)); }
@@ -255,7 +290,7 @@ function viewWho() {
   const chips = state.people.map(p => `<button class="pchip${f.pick.includes(p.id) ? ' on' : ''}" data-pick="${p.id}" style="--pc:${pcol(p.id)}">${esc(p.name)}</button>`).join('');
   return `${progress('Wer ist dabei?')}
     <h2 class="ask">Wer ist heute dabei?</h2>
-    <p class="hint">Zu zweit: zwei Namen wählen. Allein: nur deinen Namen.</p>
+    <p class="hint">Tippt alle an, die dabei sind. Allein: nur deinen Namen.</p>
     <div class="pchips">${chips}</div>
     <form class="addp" data-form="addp"><input id="newname" maxlength="24" placeholder="Neuer Name" autocomplete="off"><button class="btn small">+ Hinzufügen</button></form>
     <button class="btn big" data-act="begin" ${f.pick.length ? '' : 'disabled'}>${f.pick.length === 1 ? 'Allein weiter' : 'Weiter'}</button>`;
@@ -263,7 +298,8 @@ function viewWho() {
 
 function viewMood(phase) {
   const f = flow(); const s = cur();
-  const pid = s.people[f.p]; const other = s.people[1 - f.p]; const solo = s.people.length < 2;
+  const pid = s.people[f.p]; const others = s.people.filter(x => x !== pid).map(pname); const solo = s.people.length < 2;
+  const otherTxt = others.length > 1 ? others.slice(0, -1).join(', ') + ' und ' + others[others.length - 1] : others[0];
   const a = s[phase][pid] || {};
   const name = esc(pname(pid));
   const w = WEATHER.map(([wn, ic]) => `<button class="wbig${a.w === wn ? ' on' : ''}" data-mood="${phase}|w|${wn}"><span>${ic}</span><small>${wn}</small></button>`).join('');
@@ -273,7 +309,7 @@ function viewMood(phase) {
     <div class="who-big" style="--pc:${pcol(pid)}"><span>${name.charAt(0)}</span>${name}</div>
     <h2 class="ask">${before ? 'Wie ist dein inneres Wetter gerade?' : 'Und wie ist dein inneres Wetter jetzt?'}</h2>
     <div class="wgrid">${w}</div>
-    ${solo ? '' : `<h2 class="ask">Wie verbunden fühlst du dich ${before ? '' : 'jetzt '}mit ${esc(pname(other))}?</h2>
+    ${solo ? '' : `<h2 class="ask">Wie verbunden fühlst du dich ${before ? '' : 'jetzt '}mit ${esc(otherTxt || '')}?</h2>
     <div class="cgrid">${c}</div>`}
     <button class="link center" data-act="skipmood">überspringen</button>`;
 }
@@ -510,7 +546,7 @@ document.addEventListener('submit', e => {
   if (!name) return;
   const id = 'p' + Date.now().toString(36);
   state.people.push({ id, name });
-  const pk = state.flow.pick; if (pk.length < 2) pk.push(id); else { pk.shift(); pk.push(id); }
+  state.flow.pick.push(id);
   save(); render();
 });
 document.addEventListener('change', e => {
@@ -527,9 +563,9 @@ document.addEventListener('click', e => {
   const d = t.dataset;
   if (d.go) { go(d.go); return; }
   if (d.timer) {
-    if (d.timer === 'start') { if (timer.left === timer.total) bell(1); else audio(); timer.endAt = Date.now() + timer.left; timer.running = true; }
+    if (d.timer === 'start') { if (timer.left === timer.total) bell(1); else audio(); timer.between = false; timer.endAt = Date.now() + timer.left; timer.running = true; }
     else if (d.timer === 'pause') { timer.left = timer.endAt - Date.now(); timer.running = false; }
-    else { timer.left = timer.total; timer.done = false; }
+    else { timer.left = timer.total; timer.done = false; timer.round = 0; timer.between = false; }
     render(true); return;
   }
   if (d.tadj) { timer.total = Math.max(60000, Math.min(60 * 60000, timer.total + (+d.tadj) * 60000)); timer.left = timer.total; timer.done = false; render(true); return; }
@@ -542,7 +578,7 @@ document.addEventListener('click', e => {
   }
   if (d.pick) {
     const pk = state.flow.pick; const i = pk.indexOf(d.pick);
-    if (i >= 0) pk.splice(i, 1); else { pk.push(d.pick); if (pk.length > 2) pk.shift(); }
+    if (i >= 0) pk.splice(i, 1); else pk.push(d.pick);
     save(); render(); return;
   }
   if (d.act === 'begin') { beginSession(); return; }
