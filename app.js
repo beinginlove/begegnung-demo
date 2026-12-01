@@ -444,21 +444,11 @@ function viewCard(id) {
 }
 
 /* Diagramm: vorher (hohl) und nachher (voll) je Begegnung, Linie durch alle Punkte */
-function chart(sessions, pid, key, levels, labelFn) {
-  const pts = [];
-  sessions.forEach((s, i) => {
-    const b = s.before[pid] || {}, a = s.after[pid] || {};
-    const vb = key === 'w' ? wVal(b.w) : b.c, va = key === 'w' ? wVal(a.w) : a.c;
-    if (vb) pts.push({ i, x: -0.22, v: vb, after: false });
-    if (va) pts.push({ i, x: 0.22, v: va, after: true });
-  });
-  if (!pts.length) return '<p class="hint">Noch keine Werte.</p>';
+function chart(sessions, pids, key, levels, labelFn) {
   const n = sessions.length, W = 340, H = 170, L = 34, R = 10, T = 10, B = 26;
   const step = n > 1 ? (W - L - R) / (n - 1 + 0.9) : 0;
-  const X = p => (n > 1 ? L + step * (p.i + 0.45) : (L + W - R) / 2) + p.x * Math.max(step, 60);
   const Y = v => T + (H - T - B) * (1 - (v - 1) / (levels - 1));
-  const col = pcol(pid);
-  let g = '';
+  let g = '', lines = '', any = false;
   for (let v = 1; v <= levels; v++) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="grid"/><text x="${L - 6}" y="${Y(v) + 4}" class="ylab">${labelFn(v)}</text>`;
   const shown = new Set();
   sessions.forEach((s, i) => {
@@ -467,24 +457,41 @@ function chart(sessions, pid, key, levels, labelFn) {
     if (!shown.has(x)) g += `<text x="${x}" y="${H - 6}" class="xlab">${fmtShort(s.ts)}</text>`;
     shown.add(x);
   });
-  const line = pts.map(p => `${X(p).toFixed(1)},${Y(p.v).toFixed(1)}`).join(' ');
-  const marks = pts.map(p => `<circle cx="${X(p)}" cy="${Y(p.v)}" r="5" fill="${p.after ? col : '#FFF'}" stroke="${col}" stroke-width="2"/>`).join('');
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img">${g}<polyline points="${line}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" opacity=".55"/>${marks}</svg>`;
+  pids.forEach((pid, k) => {
+    const off = (k - (pids.length - 1) / 2) * 4;  // leichte Verschiebung, damit sich Punkte nicht verdecken
+    const pts = [];
+    sessions.forEach((s, i) => {
+      if (!s.people.includes(pid)) return;
+      const b = s.before[pid] || {}, a = s.after[pid] || {};
+      const vb = key === 'w' ? wVal(b.w) : b.c, va = key === 'w' ? wVal(a.w) : a.c;
+      if (vb) pts.push({ i, x: -0.22, v: vb, after: false });
+      if (va) pts.push({ i, x: 0.22, v: va, after: true });
+    });
+    if (!pts.length) return;
+    any = true;
+    const X = p => (n > 1 ? L + step * (p.i + 0.45) : (L + W - R) / 2) + p.x * Math.max(step, 60) + off;
+    const col = pcol(pid);
+    lines += `<polyline points="${pts.map(p => `${X(p).toFixed(1)},${Y(p.v).toFixed(1)}`).join(' ')}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" opacity=".55"/>`
+      + pts.map(p => `<circle cx="${X(p)}" cy="${Y(p.v)}" r="5" fill="${p.after ? col : '#FFF'}" stroke="${col}" stroke-width="2"/>`).join('');
+  });
+  if (!any) return '<p class="hint">Noch keine Werte.</p>';
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img">${g}${lines}</svg>`;
 }
 
 function viewVerlauf() {
   const done = [...state.sessions].filter(s => s.done || Object.keys(s.before).length).sort((a, b) => a.ts - b.ts);
   const withData = state.people.filter(p => done.some(s => s.people.includes(p.id)));
   const latest = done[done.length - 1];
-  let sel = state.filter && person(state.filter) ? state.filter : latest ? latest.people[0] : (withData[0] || state.people[0] || {}).id;
-  const chips = state.people.map(p => `<button class="pchip small${p.id === sel ? ' on' : ''}" data-filter="${p.id}" style="--pc:${pcol(p.id)}">${esc(p.name)}</button>`).join('');
-  const mine = done.filter(s => s.people.includes(sel));
-  const charts = sel && mine.length ? `
+  let sel = (Array.isArray(state.filter) ? state.filter : []).filter(id => person(id));
+  if (!Array.isArray(state.filter)) sel = latest ? [...latest.people] : withData.slice(0, 1).map(p => p.id);
+  const chips = state.people.map(p => `<button class="pchip small${sel.includes(p.id) ? ' on' : ''}" data-filter="${p.id}" style="--pc:${pcol(p.id)}">${esc(p.name)}</button>`).join('');
+  const mine = done.filter(s => s.people.some(id => sel.includes(id)));
+  const charts = sel.length && mine.length ? `
     <section class="chartbox"><h3>Inneres Wetter</h3>${chart(mine, sel, 'w', 6, v => wIcon(WEATHER[6 - v][0]))}</section>
     <section class="chartbox"><h3>Verbundenheit</h3>${chart(mine, sel, 'c', 5, v => String(v))}
       <p class="legend">1 = ${CONN[0]}, 5 = ${CONN[4]}</p></section>
-    <p class="legend"><span class="lg hollow"></span> vorher <span class="lg full"></span> nachher</p>`
-    : '<p class="empty">Hier erscheint der Verlauf, sobald ihr eine Begegnung mit Check-in gemacht habt.</p>';
+    <p class="legend"><span class="lg hollow"></span> vorher <span class="lg full"></span> nachher${sel.length > 1 ? sel.map(id => ` <span class="lgname" style="--pc:${pcol(id)}">${esc(pname(id))}</span>`).join('') : ''}</p>`
+    : sel.length ? '<p class="empty">Hier erscheint der Verlauf, sobald ihr eine Begegnung mit Check-in gemacht habt.</p>' : '<p class="empty">Tippt oben einen oder mehrere Namen an.</p>';
   const notes = [...state.notes].sort((a, b) => b.ts - a.ts);
   const list = notes.map(n => {
     const c = byId[n.card]; if (!c) return '';
@@ -627,7 +634,11 @@ document.addEventListener('click', e => {
   if (d.act === 'finish') { state.flow = null; save(); go('verlauf'); return; }
   if (d.act === 'exportone') { doExport(t, exportText(cur())); return; }
   if (d.act === 'export') { doExport(t, exportText()); return; }
-  if (d.filter) { state.filter = d.filter; save(); render(); return; }
+  if (d.filter) {
+    const cur0 = Array.isArray(state.filter) ? state.filter.filter(id => person(id)) : (() => { const dn = state.sessions.filter(s => s.done || Object.keys(s.before).length).sort((a, b) => a.ts - b.ts); const l = dn[dn.length - 1]; return l ? [...l.people] : []; })();
+    const i = cur0.indexOf(d.filter); if (i >= 0) cur0.splice(i, 1); else cur0.push(d.filter);
+    state.filter = cur0; save(); render(true); return;
+  }
   if (d.used) {
     if (state.used[d.used]) delete state.used[d.used]; else state.used[d.used] = Date.now();
     save(); render(); return;

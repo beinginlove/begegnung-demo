@@ -265,3 +265,5 @@ h2.ask { font-size: 22px; font-weight: 500; line-height: 1.3; margin: 18px 0 12p
 .timer.between { border-color: var(--c); box-shadow: 0 0 0 1px var(--c) inset; }
 .tsub b { color: var(--c); }
 .res { font-size: 15px; line-height: 1.5; color: #4A4540; background: #FFF; border: 1px solid var(--line); border-left: 4px solid #6B8F5E; border-radius: 12px; padding: 10px 12px; margin: 14px 0 4px; text-align: left; }
+.lgname { color: var(--pc); font-weight: 600; margin-left: 8px; }
+.lgname::before { content: ""; display: inline-block; width: 14px; height: 3px; background: var(--pc); border-radius: 2px; margin-right: 4px; vertical-align: middle; }
