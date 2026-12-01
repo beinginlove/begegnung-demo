@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Begegnung · Demo</title>
+<meta name="description" content="Demo: Begegnung · Karten für Paare">
+<meta name="theme-color" content="#F6F3EE">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Begegnung">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <button class="brand" data-go="start" aria-label="Start">
+    <img src="icons/icon.svg" alt="" width="28" height="28"><span>Begegnung</span>
+  </button>
+  <span class="demo">Demo</span>
+</header>
+
+<div id="install" class="install" hidden>
+  <div class="install-text">
+    <b>Als App installieren</b>
+    <span id="install-how"></span>
+  </div>
+  <div class="install-actions">
+    <button id="install-btn" class="btn small" hidden>Installieren</button>
+    <button id="install-close" class="x" aria-label="Hinweis schließen">×</button>
+  </div>
+</div>
+
+<main id="view"></main>
+
+<nav class="tabs">
+  <button data-go="start" class="tab"><svg viewBox="0 0 24 24"><path d="M12 3c2 3 5 4.5 5 8a5 5 0 0 1-10 0c0-3.5 3-5 5-8z"/></svg>Begegnung</button>
+  <button data-go="overview" class="tab"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Karten</button>
+  <button data-go="notes" class="tab"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 10h8M8 14h8M8 18h5"/></svg>Notizen</button>
+</nav>
+
+<script src="cards.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
