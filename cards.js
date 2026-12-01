@@ -95,6 +95,23 @@ const CARDS = [
   "solo": true
  },
  {
+  "id": "Ankommen-10",
+  "stage": "Ankommen",
+  "nr": 10,
+  "title": "Schütteln und weird bewegen",
+  "intro": "Lachen und Spaß haben sind ausdrücklich erwünscht.",
+  "steps": [
+   "Sucht euch ein Lied aus, das Lust auf Bewegung macht, und dreht die Musik auf.",
+   "Schüttelt euch zur Musik: Hände, Arme, Schultern, Becken, Beine, der ganze Körper.",
+   "Bewegt euch dann so weird wie möglich durch den Raum, ruhig auch außerhalb eurer Komfortzone.",
+   "Wenn die Musik endet, bleibt stehen und spürt nach."
+  ],
+  "q": "Wie fühlt sich dein Körper jetzt an?",
+  "dur": "5 Min.",
+  "depth": 1,
+  "solo": true
+ },
+ {
   "id": "Spüren-1",
   "stage": "Spüren",
   "nr": 1,

@@ -208,7 +208,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 /* ---------- Timer ---------- */
 // Welche Karten einen Timer haben: 'single' = einmal, 'turns' = zwei Runden nacheinander (abwechselnd); Minuten je Runde
 const TIMERS = {
-  'Ankommen-1': ['single', 5], 'Ankommen-4': ['single', 3], 'Ankommen-5': ['single', 4], 'Ankommen-8': ['single', 5],
+  'Ankommen-1': ['single', 5], 'Ankommen-4': ['single', 3], 'Ankommen-5': ['single', 4], 'Ankommen-8': ['single', 5], 'Ankommen-10': ['single', 5],
   'Spüren-1': ['turns', 2], 'Spüren-5': ['single', 5], 'Spüren-4': ['turns', 5], 'Spüren-7': ['turns', 7],
   'Begegnen-1': ['single', 2], 'Begegnen-2': ['single', 3],
   'Zuhören-1': ['turns', 5], 'Zuhören-2': ['turns', 5], 'Zuhören-3': ['turns', 2], 'Zuhören-5': ['turns', 5],
