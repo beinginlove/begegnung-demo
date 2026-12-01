@@ -74,7 +74,10 @@ function connIcon(v) { // zwei Kreise, die sich mit jeder Stufe näher kommen
   return `<svg viewBox="0 0 40 20" width="40" height="20"><circle cx="${14 - d}" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="${26 + d}" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
 }
 
+const doneCount = () => state.sessions.filter(s => s.done).length;
+const DEEP_AFTER = 3; // tiefe Karten (drei Punkte) erst nach ein paar Begegnungen
 function pick(list) {
+  if (doneCount() < DEEP_AFTER && list.some(c => c.depth < 3)) list = list.filter(c => c.depth < 3);
   const fresh = list.filter(c => !state.used[c.id]);
   const pool = fresh.length ? fresh : list;
   return pool[Math.floor(Math.random() * pool.length)];
@@ -283,6 +286,7 @@ function viewHome() {
       ${f ? `<button class="btn big" data-act="resume">Begegnung fortsetzen</button>
              <button class="link center" data-act="discard">verwerfen und neu beginnen</button>`
           : `<button class="btn big" data-act="startflow">Begegnung starten</button>`}
+      <p class="res">Zuerst Ressourcen aufbauen: Ankommen und Spüren stärken Ruhe und Sicherheit im Körper. So könnt ihr auch mit schwierigeren Themen klarer und resilienter umgehen, körperlich, emotional und in eurer Beziehung.</p>
       ${last ? `<p class="hint center">Zuletzt: ${fmtDate(last.ts)} · ${last.people.map(pname).map(esc).join(' & ')}</p>` : ''}
     </section>
     ${guideCard()}`;
@@ -321,6 +325,8 @@ function viewTime() {
   const opt = (n, t, sub) => `<button class="timebtn" data-plan="${n}"><b>${t}</b><span>${sub}</span></button>`;
   return `${progress('Karten')}
     <h2 class="ask">Wie viel Zeit habt ihr?</h2>
+    <p class="res">Zuerst Ressourcen aufbauen: Ankommen und Spüren stärken Ruhe und Sicherheit im Körper. So könnt ihr auch mit schwierigeren Themen klarer und resilienter umgehen, körperlich, emotional und in eurer Beziehung.</p>
+    ${doneCount() < DEEP_AFTER ? `<p class="hint">Die tiefen Karten (drei Punkte) kommen ab eurer ${DEEP_AFTER + 1}. Begegnung dazu. Unter „Karten“ könnt ihr sie jederzeit selbst öffnen.</p>` : ''}
     <div class="timegrid">
       ${opt(1, 'Kurz', '1 Karte aus allen Kategorien')}
       ${opt(2, 'Mittel', '2 Karten: Ankommen und eine Begegnung')}

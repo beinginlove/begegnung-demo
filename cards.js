@@ -53,12 +53,12 @@ const CARDS = [
   "title": "Aus der Mitte",
   "intro": "In jedem Menschen gibt es eine ruhige Mitte, das Selbst.",
   "steps": [
-   "Schließt die Augen und atmet ruhig.",
-   "Spürt nach, welche Qualitäten gerade da sind: Ruhe, Neugier, Mitgefühl, Klarheit, Mut, Zuversicht, Kreativität, Verbundenheit.",
-   "Nennt euch eine Qualität, die ihr gerade spürt."
+   "Schließt die Augen und atmet ruhig. Spürt euren Körper, so wie er gerade ist, und nehmt wahr, welche Gefühle und Eindrücke da sind.",
+   "Wo in deinem Körper ist am besten eine Ruhe oder Klarheit zu spüren? Vielleicht gibt es mehrere Bereiche, wie kleine Inseln der inneren Ruhe.",
+   "Tauscht euch über alle Empfindungen aus, auch über Spannung, Unruhe usw., ohne euch in die starken Empfindungen hineinziehen zu lassen. Nehmt sie einfach wahr."
   ],
   "q": "Was verändert sich, wenn du aus deiner Mitte heraus begegnest?",
-  "dur": "5 Min.",
+  "dur": "3 Min.",
   "depth": 2
  },
  {
@@ -83,12 +83,14 @@ const CARDS = [
   "title": "Wie nah ist nah genug?",
   "intro": "Der Körper weiß oft früher als der Kopf, wie viel Nähe gerade gut tut.",
   "steps": [
-   "Stellt euch mit einigen Schritten Abstand gegenüber.",
-   "Eine Person geht langsam auf die andere zu. Die andere sagt „Stopp“, sobald ihr Körper ein Zeichen gibt.",
-   "Spürt beide nach, wo sich dieser Moment im Körper zeigt. Wechselt."
+   "Stellt euch mit einigen Schritten Abstand gegenüber. Schließt für 5 Atemzüge die Augen und öffnet sie dann langsam.",
+   "Wenn du bereit bist, lädst du die andere Person ein, loszugehen.",
+   "Sie geht langsam auf dich zu. Sag „Stopp“, sobald dein Körper ein Zeichen gibt, z. B. Spannung oder Enge oder den Impuls, einen Schritt nach hinten zu machen.",
+   "Bitte sie, noch einen Schritt zurückzugehen, und spüre, wie dein Nervensystem reagiert. Zeichen für die richtige Distanz können sein: schlucken, Entspannung, tief durchatmen, Wohligkeit und Wärme.",
+   "Bleibt beim Spüren, ohne zu analysieren. Wechselt."
   ],
-  "q": "Was brauchst du, um Nähe zuzulassen?",
-  "dur": "5 Min.",
+  "q": "Was hast du über deine Grenzen und die der anderen Person erfahren?",
+  "dur": "8 Min.",
   "depth": 2
  },
  {
@@ -297,7 +299,7 @@ const CARDS = [
    "Was versucht dieser Teil zu beschützen?"
   ],
   "q": "Wie fühlt es sich an, diesem Teil zu danken?",
-  "dur": "15 Min.",
+  "dur": "je 3 Min.",
   "depth": 3
  },
  {
@@ -353,6 +355,8 @@ const CARDS = [
   "intro": "Diese Karte passt ans Ende jeder Begegnung.",
   "steps": [
    "Haltet euch an den Händen.",
+   "Macht einen kurzen Check-in bei euch selbst. Ihr könnt gern kurz die Augen dafür schließen.",
+   "Lasst die Frage „Was nehme ich heute mit, oder was war interessant oder neu für mich?“ für einen Moment wirken.",
    "Sagt jeweils einen Satz: „Heute nehme ich mit …“",
    "Schließt mit drei gemeinsamen Atemzügen."
   ],
