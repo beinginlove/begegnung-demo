@@ -128,29 +128,32 @@ function nextMood(phase) {
   else { cur().done = true; setStep('end'); }
 }
 
-/* ---------- Klangschale (synthetisch, WebAudio) ---------- */
+/* ---------- Klang (synthetisch, WebAudio) ---------- */
 let actx = null;
 function audio() {
   if (!actx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; actx = new AC(); }
   if (actx.state === 'suspended') actx.resume();
   return actx;
 }
-function strike(at) {
+function strike(at, f0) {  // weicher, heller Glockenspiel-Ton (Meditations-Chime)
   const ac = audio(); if (!ac) return;
   const t0 = ac.currentTime + (at || 0);
-  const out = ac.createGain(); out.gain.value = 0.32; out.connect(ac.destination);
-  [[1, 1, 7], [2.71, .45, 5], [5.15, .22, 3.5], [8.4, .1, 2.2]].forEach(([r, amp, dec]) => {
-    [1, 1.004].forEach(det => {  // zwei leicht verstimmte Töne erzeugen das typische Schweben
+  const out = ac.createGain(); out.gain.value = 0.22;
+  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 6000;
+  out.connect(lp); lp.connect(ac.destination);
+  [[1, 1, 5.5], [2, .12, 3], [2.76, .1, 2.2], [5.4, .025, 1.2]].forEach(([r, amp, dec]) => {
+    [1, 1.0025].forEach(det => {
       const o = ac.createOscillator(); const g = ac.createGain();
-      o.type = 'sine'; o.frequency.value = 330 * r * det;
+      o.type = 'sine'; o.frequency.value = f0 * r * det;
       g.gain.setValueAtTime(0, t0);
-      g.gain.linearRampToValueAtTime(amp / 2, t0 + 0.008);
+      g.gain.linearRampToValueAtTime(amp / 2, t0 + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + dec);
       o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + dec + .1);
     });
   });
 }
-const bell = n => { for (let i = 0; i < (n || 1); i++) strike(i * 2.6); };
+const CHIME = [1318.5, 1046.5, 1568, 1174.7];  // E6, C6, G6, D6
+const bell = n => { for (let i = 0; i < (n || 1); i++) strike(i * 1.4, CHIME[i % CHIME.length]); };
 
 /* ---------- Bildschirm anlassen (Wake Lock) ---------- */
 let wakeLock = null;
@@ -199,7 +202,7 @@ function timerBox(c) {
   if (t.done) sub = turns ? 'Beide Runden sind vorbei.' : '';
   else if (t.between) sub = `Wechselt. Jetzt ist <b>${who}</b> dran.`;
   else if (turns) sub = `Runde ${t.round + 1} von ${t.rounds} · <b>${who}</b> ist dran`;
-  else sub = t.running ? 'Klangschale am Ende' : 'Timer mit Klangschale';
+  else sub = t.running ? 'Klang am Ende' : 'Timer mit Klang';
   const label = t.running ? 'Pause' : t.done ? 'Neu' : t.between ? 'Start' : t.left < t.total ? 'Weiter' : 'Start';
   return `<section class="timer${t.running ? ' run' : ''}${t.done ? ' done' : ''}${t.between ? ' between' : ''}" style="${vars(c.stage)}">
     <svg class="ring" viewBox="0 0 64 64" width="64" height="64"><circle cx="32" cy="32" r="${R}" class="rbg"/>
