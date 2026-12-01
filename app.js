@@ -187,20 +187,50 @@ function viewNotes() {
     const c = byId[n.card];
     if (!c) return '';
     return `<li style="${vars(c.stage)}"><div class="note-head"><a href="#card/${c.id}"><i></i>${esc(c.stage)} ${c.nr} · ${esc(c.title)}</a>
-      <span>${fmtDateTime(n.ts)}</span></div><p>${esc(n.text)}</p></li>`;
+      <span>${fmtDateTime(n.ts)}</span></div><p>${esc(n.text)}</p>
+      <div class="note-foot"><button class="link" data-del="${n.ts}">löschen</button></div></li>`;
   }).join('');
   const fmtW = (o, p) => o[p] ? `${wIcon(o[p])} ${o[p]}` : '–';
   const sess = [...state.sessions].sort((a, b) => b.ts - a.ts).map(x => {
     const cards = x.cards.map(id => byId[id]).filter(Boolean).map(c => `<a href="#card/${c.id}" style="${vars(c.stage)}"><i></i>${esc(c.title)}</a>`).join('');
     const rows = [1, 2].filter(p => x.before[p] || x.after[p]).map(p =>
       `<div class="wline"><span class="who">${p}</span>${fmtW(x.before, p)} <span class="arrow">→</span> ${fmtW(x.after, p)}</div>`).join('');
-    return `<li><div class="note-head"><span>${fmtDateTime(x.ts)}</span></div><div class="scards">${cards}</div>${rows}</li>`;
+    return `<li><div class="note-head"><span>${fmtDateTime(x.ts)}</span><button class="link" data-delsess="${x.ts}">löschen</button></div><div class="scards">${cards}</div>${rows}</li>`;
   }).join('');
+  const any = notes.length || state.sessions.length;
   return `<h1 class="page">Eure Notizen</h1>
+    ${any ? `<button class="btn" data-act="export">Alle Notizen kopieren</button>
+    <p class="hint" id="export-msg">Kopiert alles als Text in die Zwischenablage, mit der jeweiligen Karte dazu.</p>` : ''}
     ${sess ? `<h2 class="sub">Inneres Wetter</h2><ul class="note-list sessions">${sess}</ul><h2 class="sub">Notizen zu Karten</h2>` : ''}
     ${list ? `<ul class="note-list all">${list}</ul>` : '<p class="empty">Noch keine Notizen. Öffnet eine Karte und schreibt nach der Übung auf, was ihr erlebt habt.</p>'}
     <p class="hint">Alles wird nur auf diesem Gerät gespeichert (im Browser), nichts wird hochgeladen.</p>
-    ${notes.length || state.sessions.length || Object.keys(state.used).length ? '<button class="btn ghost danger" data-act="reset">Alles zurücksetzen</button>' : ''}`;
+    ${any ? '<button class="btn ghost danger" data-act="delnotes">Alle Notizen löschen</button>' : ''}
+    ${notes.length || state.sessions.length || Object.keys(state.used).length ? '<button class="btn ghost danger" data-act="reset">Alles zurücksetzen (auch genutzte Karten)</button>' : ''}`;
+}
+
+/* ---------- Export ---------- */
+function exportText() {
+  const cardRef = c => c ? `${c.stage} ${c.nr} · ${c.title}` : 'Karte';
+  const items = [
+    ...state.notes.map(n => ({ ts: n.ts, text: `[${cardRef(byId[n.card])}] ${fmtDateTime(n.ts)}\n${n.text}` })),
+    ...state.sessions.map(x => {
+      const cards = x.cards.map(id => cardRef(byId[id])).join(', ');
+      const rows = [1, 2].filter(p => x.before[p] || x.after[p])
+        .map(p => `Person ${p}: ${x.before[p] || '–'} → ${x.after[p] || '–'}`).join('\n');
+      return { ts: x.ts, text: `[Inneres Wetter] ${fmtDateTime(x.ts)}\nKarten: ${cards}${rows ? '\n' + rows : ''}` };
+    }),
+  ].sort((a, b) => a.ts - b.ts);
+  return `Begegnung · Notizen (Export ${new Date().toLocaleString('de-DE')})\n\n` + items.map(i => i.text).join('\n\n');
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) {}
+  ta.remove();
+  return ok;
 }
 
 /* ---------- Router ---------- */
@@ -252,6 +282,32 @@ document.addEventListener('click', e => {
   if (t.dataset.del) {
     if (confirm('Diese Notiz löschen?')) {
       state.notes = state.notes.filter(n => String(n.ts) !== t.dataset.del);
+      save(); render();
+    }
+    return;
+  }
+  if (t.dataset.act === 'export') {
+    const text = exportText();
+    copyText(text).then(ok => {
+      const msg = document.getElementById('export-msg');
+      if (ok) { t.textContent = '✓ Kopiert'; msg.textContent = 'Jetzt einfach im Chat einfügen.'; }
+      else { msg.innerHTML = 'Kopieren ging nicht automatisch. Markiere den Text unten und kopiere ihn.<textarea class="exportbox" rows="8" readonly></textarea>'; msg.querySelector('textarea').value = text; }
+      setTimeout(() => { if (t.isConnected) t.textContent = 'Alle Notizen kopieren'; }, 2500);
+    });
+    return;
+  }
+  if (t.dataset.delsess) {
+    if (confirm('Diesen Check-in löschen?')) {
+      state.sessions = state.sessions.filter(x => String(x.ts) !== t.dataset.delsess);
+      if (state.draw && String(state.draw.ts) === t.dataset.delsess) { state.draw.before = {}; state.draw.after = {}; }
+      save(); render();
+    }
+    return;
+  }
+  if (t.dataset.act === 'delnotes') {
+    if (confirm('Alle Notizen und Check-ins löschen? Genutzte Karten bleiben markiert.')) {
+      state.notes = []; state.sessions = [];
+      if (state.draw) { state.draw.before = {}; state.draw.after = {}; }
       save(); render();
     }
     return;

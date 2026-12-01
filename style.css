@@ -165,3 +165,7 @@ h2.sub { font-size: 19px; font-weight: 500; margin: 22px 0 0; }
 .scards a i { width: 9px; height: 9px; }
 .wline { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 16px; }
 .arrow { color: var(--muted); }
+
+.note-foot { text-align: right; margin-top: 6px; }
+.exportbox { margin-top: 8px; font: 13px/1.4 ui-monospace, monospace; }
+.notes-page .btn:first-of-type { margin-top: 10px; }
